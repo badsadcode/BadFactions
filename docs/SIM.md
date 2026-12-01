@@ -58,6 +58,74 @@ Standing names: hated ≤ −60 < hostile ≤ −25 < wary < −5 < neutral < 15
 | The player fought a group | `resolveGroup(sim, groupId, { killed, lootTaken, destroyed })` |
 | Where is a group | `groupPosition(group)`: two node ids and progress 0 … 1 |
 | Save / load | `sim.save()` / `Simulation.load(pack, save)` |
+| Real-time | `new WorldClock(sim, { minutesPerSecond })`, `clock.tick(realSeconds)` |
+| Detail near the player | `sim.setFocus(nodes)`, `new LocalArea(sim, node)`, `raid.arrive` → `resolveRaid` |
+| What happened here | `historyAt(sim, node)`, `tracesAt(sim, node)`, `settlement.people` |
+
+## The living world (level of detail)
+
+BadFactions is built for big open worlds where life goes on whether the player is watching or
+not. The same world state is simulated at two levels of detail:
+
+| | Far away (abstract) | Near the player (local) |
+|---|---|---|
+| People | a population number, plus a few **named people** per settlement (leader first) | individuals with names, roles and a daily routine (`LocalArea`) |
+| Time | hourly ticks, daily economy and politics | the same ticks, plus smooth minutes for movement |
+| A raid arrives | dice decide (`raid.result`) | the game is told (`raid.arrive`) and plays it out, then reports with `resolveRaid` |
+| Memory | every event is written into the place's **chronicle**; big ones leave **traces** | the game shows them when the player arrives |
+
+### The clock
+
+`WorldClock` runs the simulation in real time (`minutesPerSecond`), independent of the player.
+Actions that take time (sleeping, crafting) call `addMinutes`. It only ever calls `sim.advance`, so
+the result is identical to stepping the simulation by hand and stays deterministic. Run it on the
+main thread, in a Web Worker, or on a Godot thread; the state is plain JSON either way.
+
+### Focus
+
+`sim.setFocus(nodeIds)` tells the simulation where the game is simulating in detail (typically
+every place within a radius of the player). Effects:
+
+- a raid that reaches a focused place emits `raid.arrive` and **waits** (`group.waitingSince`);
+- the game plays it out (a battle, a cutscene, NPCs fighting in 3D) and calls
+  `resolveRaid(sim, groupId, { attackersWon, attackersKilled, defendersKilled, playerSide })`;
+- if the game doesn't answer within `rules.focusTimeoutHours`, the dice decide anyway, so a
+  game that ignores the event never stalls the world.
+
+### Named people
+
+Every settlement keeps up to `rules.notablesPerSettlement` people with titles from the pack
+(`settlementKinds[].notables`, e.g. *Commander, Quartermaster, Sergeant, Field medic*). They:
+
+- can die in raids (guards and captains are most exposed) and are mourned, then replaced (`person.died`, `person.new`);
+- are deposed when their settlement is captured;
+- remember what they lived through (`memory`) and what the player did to their faction (`likesPlayer`).
+
+### Chronicle and traces
+
+`historyAt(sim, node, sinceHours)` returns what happened at a place, newest last.
+`tracesAt(sim, node)` returns lingering visible consequences: `smoke`, `bodies`, `graves`,
+`barricades`, `abandoned`, `banners`, `festive`, `wreckage`, each with a short description and an
+expiry. Games use them to dress the scene: a raided camp still smokes when you arrive two days
+later; the graves stay for a month.
+
+### Materializing a place
+
+```ts
+const area = new LocalArea(sim, nodeId, { maxPeople: 30, radius: 70 });
+area.update(gameMinutes, minuteOfHour);       // every frame
+for (const n of area.npcs) moveAgentTowards(n.id, n.tx, n.ty, n.activity);
+```
+
+- Named people appear as themselves; everyone else gets a stable id (`settlement:index`), name and
+  seed, so the same faces are there next visit (minus the dead).
+- Routines follow the clock: sleep at night, meals at 7, 12 and 18, work by day (the pack's
+  `settlementKinds[].work`), evenings by the fire, guards on shifts. During a raid, guards man the
+  posts and everyone else hides.
+- Visitors appear: a caravan's traders at the stalls, raiders at the walls.
+- `area.spots` exposes the little town plan (homes, hearth, work places, posts, stalls, gate) so a
+  renderer or level generator can place buildings where people expect them.
+- Drop the area when the player leaves: the simulation is the source of truth, the local scene is a view of it.
 
 ## Determinism (and porting)
 

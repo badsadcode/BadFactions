@@ -47,6 +47,12 @@ export interface Rules {
   /** player reputation drifts back toward the faction's starting attitude, per day */
   repForgiveDaily: number;
   logLimit: number;
+  /** entries kept per place in its chronicle */
+  chronicleLimit: number;
+  /** a raid handed to the game at a focused place is auto-resolved after this many hours */
+  focusTimeoutHours: number;
+  /** how many named people a settlement keeps (capped by its kind's titles) */
+  notablesPerSettlement: number;
 }
 
 export const DEFAULT_RULES: Rules = {
@@ -76,4 +82,7 @@ export const DEFAULT_RULES: Rules = {
   repSpillover: 0.4,
   repForgiveDaily: 0.15,
   logLimit: 400,
+  chronicleLimit: 30,
+  focusTimeoutHours: 3,
+  notablesPerSettlement: 4,
 };

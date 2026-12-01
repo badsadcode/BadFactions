@@ -8,6 +8,7 @@
 import type { Simulation } from '../sim';
 import type { Group, Id, SettlementState, Stock } from '../types';
 import { checkFaction } from './economy';
+import { killNotables, newPerson } from './people';
 
 // ───────────────────────────────────────────────────────── caravans
 
@@ -137,6 +138,11 @@ export function groupPosition(g: Group) {
 
 export function moveGroups(sim: Simulation) {
   for (const g of [...sim.state.groups]) {
+    if (g.waitingSince !== undefined) {
+      // a raid the game is playing out in detail; if nobody resolves it in time, the dice do
+      if (sim.state.hour - g.waitingSince >= sim.rules.focusTimeoutHours) resolveRaid(sim, g.id);
+      continue;
+    }
     if (g.leg >= g.path.length - 1) { arrive(sim, g); continue; }
     const hours = sim.graph.edgeHours(g.path[g.leg], g.path[g.leg + 1]);
     g.progress += 1 / Math.max(1, hours);
@@ -168,8 +174,40 @@ function arrive(sim: Simulation, g: Group) {
     return;
   }
   if (g.kind === 'caravan') return trade(sim, g, dest);
-  if (g.kind === 'raid') return raid(sim, g, dest);
+  if (g.kind === 'raid') {
+    if (sim.isFocused(dest.node)) {
+      // the player is here: hand the fight to the game instead of rolling dice
+      g.waitingSince = sim.state.hour;
+      const att = sim.faction(g.faction);
+      sim.emit('raid.arrive', `${att?.name ?? 'Raiders'} are attacking ${dest.name}!`, { settlement: dest.id, node: dest.node, group: g.id, factions: [g.faction, dest.faction], data: { strength: g.strength } });
+      return;
+    }
+    return raid(sim, g, dest);
+  }
   finish(sim, g, dest);
+}
+
+/** what actually happened when a game played a raid out in detail */
+export interface RaidOutcome {
+  /** did the attackers break in? */
+  attackersWon: boolean;
+  attackersKilled: number;
+  defendersKilled: number;
+  /** the player fought for the defenders (or the attackers) */
+  playerSide?: 'defenders' | 'attackers';
+}
+
+/**
+ * Resolve a raid that is waiting at a focused settlement. With an outcome, the game's version of
+ * events is applied; without one, the abstract dice roll decides (as if nobody was watching).
+ */
+export function resolveRaid(sim: Simulation, groupId: Id, outcome?: RaidOutcome) {
+  const g = sim.state.groups.find((x) => x.id === groupId);
+  if (!g) return;
+  g.waitingSince = undefined;
+  const dest = sim.settlement(g.to);
+  if (!dest) return turnAround(sim, g, sim.settlement(g.from));
+  raid(sim, g, dest, outcome);
 }
 
 function turnAround(sim: Simulation, g: Group, toward: SettlementState | undefined) {
@@ -192,7 +230,7 @@ function lose(sim: Simulation, g: Group, where: string) {
   const f = sim.faction(g.faction);
   if (f && g.kind === 'caravan') f.stats.caravansLost++;
   const word = g.kind === 'caravan' ? sim.pack.terms.caravan : sim.pack.terms.raid;
-  sim.emit('caravan.lost', `A ${word.toLowerCase()} of ${f?.name ?? '?'} was lost ${where}.`, { group: g.id, factions: [g.faction], data: { kind: g.kind } });
+  sim.emit('caravan.lost', `A ${word.toLowerCase()} of ${f?.name ?? '?'} was lost ${where}.`, { group: g.id, node: g.path[g.leg], factions: [g.faction], data: { kind: g.kind } });
   const h = home(sim, g);
   if (h && g.kind === 'caravan') h.popAcc -= 1; // the guards don't come home
   sim.state.groups = sim.state.groups.filter((x) => x !== g);
@@ -236,18 +274,19 @@ function trade(sim: Simulation, g: Group, dest: SettlementState) {
   turnAround(sim, g, sim.settlement(g.from));
 }
 
-function raid(sim: Simulation, g: Group, dest: SettlementState) {
+function raid(sim: Simulation, g: Group, dest: SettlementState, forced?: RaidOutcome) {
   const R = sim.rules;
   const att = sim.faction(g.faction), def = sim.faction(dest.faction);
-  const attack = g.strength * sim.rng.range(0.7, 1.3);
-  const defend = (dest.defense + 1) * sim.rng.range(0.8, 1.25) * (0.7 + dest.morale / 200);
+  let attack = g.strength * sim.rng.range(0.7, 1.3);
+  let defend = (dest.defense + 1) * sim.rng.range(0.8, 1.25) * (0.7 + dest.morale / 200);
+  if (forced) { attack = forced.attackersWon ? 2 : 1; defend = forced.attackersWon ? 1 : 2; }
   dest.lastRaided = sim.state.hour;
   if (def) def.stats.raidsSuffered++;
   sim.incident(dest.faction, g.faction, -20, 'raided');
 
   if (attack > defend) {
     // raiders win: kill some defenders, carry off loot, maybe take the place
-    const killed = Math.max(1, Math.round(dest.population * sim.rng.range(0.03, 0.12)));
+    const killed = forced ? forced.defendersKilled : Math.max(1, Math.round(dest.population * sim.rng.range(0.03, 0.12)));
     dest.population = Math.max(0, dest.population - killed);
     if (def) def.stats.deaths += killed;
     dest.defense *= 0.5;
@@ -258,12 +297,16 @@ function raid(sim: Simulation, g: Group, dest: SettlementState) {
       if (k > 0) { loot[r] = k; dest.stock[r] = n - k; }
     }
     g.cargo = loot;
-    g.strength = Math.max(1, Math.round(g.strength * sim.rng.range(0.7, 0.95)));
+    g.strength = forced ? Math.max(1, g.strength - forced.attackersKilled) : Math.max(1, Math.round(g.strength * sim.rng.range(0.7, 0.95)));
+    killNotables(sim, dest, killed, `when ${att?.name ?? 'raiders'} broke into ${dest.name}`);
     const ab = att ? sim.behaviour(att) : { expansion: 0 };
     const crushing = attack > defend * 2.5 && dest.population < g.strength * 3;
     if (crushing && att && sim.rng.chance(ab.expansion)) {
       const oldFaction = dest.faction;
       dest.faction = g.faction;
+      // the old leadership is dead or gone; the conquerors bring their own
+      for (const p of dest.people) if (p.alive && p.role === 0) { p.alive = false; p.died = sim.state.hour; p.fate = `deposed when ${att.name} took ${dest.name}`; }
+      dest.people.push(newPerson(sim, dest, 0));
       dest.defense = g.strength;
       dest.morale = 30;
       for (const [r, n] of Object.entries(g.cargo)) sim.addStock(dest, r, n);
@@ -272,19 +315,24 @@ function raid(sim: Simulation, g: Group, dest: SettlementState) {
       checkFaction(sim, oldFaction);
       return;
     }
-    sim.emit('raid.result', `${att?.name ?? 'Raiders'} raided ${dest.name}: ${killed} dead, supplies stolen.`, { settlement: dest.id, group: g.id, factions: [g.faction, dest.faction], data: { won: true, killed } });
+    sim.emit('raid.result', `${att?.name ?? 'Raiders'} raided ${dest.name}: ${killed} dead, supplies stolen.`, { settlement: dest.id, node: dest.node, group: g.id, factions: [g.faction, dest.faction], data: { won: true, killed } });
     if (dest.population <= 0) {
       sim.state.settlements = sim.state.settlements.filter((s) => s !== dest);
       sim.emit('settlement.abandoned', `${dest.name} is a ruin now.`, { settlement: dest.id, node: dest.node, factions: [dest.faction] });
       checkFaction(sim, dest.faction);
     }
   } else {
-    const lost = Math.max(1, Math.round(g.strength * sim.rng.range(0.3, 0.7)));
+    const lost = forced ? forced.attackersKilled : Math.max(1, Math.round(g.strength * sim.rng.range(0.3, 0.7)));
     g.strength -= lost;
+    if (forced?.defendersKilled) {
+      dest.population = Math.max(0, dest.population - forced.defendersKilled);
+      if (def) def.stats.deaths += forced.defendersKilled;
+      killNotables(sim, dest, forced.defendersKilled, `defending ${dest.name}`);
+    }
     dest.defense = Math.max(1, dest.defense * 0.85);
     dest.morale = Math.min(100, dest.morale + 5);
     if (att) att.stats.deaths += lost;
-    sim.emit('raid.result', `${dest.name} drove off ${att?.name ?? 'raiders'} (${lost} attackers fell).`, { settlement: dest.id, group: g.id, factions: [g.faction, dest.faction], data: { won: false, killed: lost } });
+    sim.emit('raid.result', `${dest.name} drove off ${att?.name ?? 'raiders'} (${lost} attackers fell)${forced?.playerSide === 'defenders' ? ', with a stranger fighting at the gate' : ''}.`, { settlement: dest.id, node: dest.node, group: g.id, factions: [g.faction, dest.faction], data: { won: false, killed: lost, player: forced?.playerSide } });
     if (g.strength <= 0) { sim.state.groups = sim.state.groups.filter((x) => x !== g); return; }
   }
   turnAround(sim, g, sim.settlement(g.from));

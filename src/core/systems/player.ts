@@ -41,6 +41,12 @@ export function playerDeed(sim: Simulation, faction: Id, amount: number, reason:
   };
   const direct = weigh(faction, amount);
   change(sim, faction, direct, reason);
+  // the people of that faction take it personally (and remember)
+  for (const s of sim.settlementsOf(faction)) for (const p of s.people) {
+    if (!p.alive) continue;
+    p.likesPlayer = Math.max(-100, Math.min(100, p.likesPlayer + direct * 0.6));
+    if (Math.abs(direct) >= 5) { p.memory.push(`the stranger ${reason}`); if (p.memory.length > 6) p.memory.shift(); }
+  }
   for (const o of sim.state.factions) {
     if (o.id === faction || o.monstrous || !o.alive) continue;
     const opinion = sim.relation(o.id, faction);

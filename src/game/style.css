@@ -172,3 +172,13 @@ b { font-weight: 600; }
   .trade { grid-template-columns: 1fr; }
   .squad, .foes, .blog, .help { display: none; }
 }
+
+/* living world */
+.signs { border-left: 3px solid var(--rust); padding-left: 8px; margin: 6px 0; color: #d8c8a8; }
+.signs p { margin: 2px 0; font-size: 14px; }
+.busy { color: var(--muted); font-size: 14px; }
+.people { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.person { display: flex; gap: 6px; align-items: center; font-size: 14px; line-height: 1.15; }
+.person img { width: 36px; height: 36px; }
+.hist p { margin: 2px 0; font-size: 14px; }
+.hist small { display: inline-block; min-width: 74px; }

@@ -251,7 +251,14 @@
       },
       "storagePerCapita": 40,
       "defense": 1,
-      "housing": 80
+      "housing": 80,
+      "notables": [
+        "Elder",
+        "Quartermaster",
+        "Watch captain",
+        "Medic"
+      ],
+      "work": "scavenging the blocks"
     },
     {
       "id": "fort",
@@ -264,7 +271,14 @@
       },
       "storagePerCapita": 50,
       "defense": 2,
-      "housing": 120
+      "housing": 120,
+      "notables": [
+        "Commander",
+        "Quartermaster",
+        "Sergeant",
+        "Field medic"
+      ],
+      "work": "drilling and digging trenches"
     },
     {
       "id": "market",
@@ -277,7 +291,14 @@
       },
       "storagePerCapita": 80,
       "defense": 0.8,
-      "housing": 160
+      "housing": 160,
+      "notables": [
+        "Bazaar boss",
+        "Money changer",
+        "Head of security",
+        "Herbalist"
+      ],
+      "work": "running stalls"
     },
     {
       "id": "allotments",
@@ -289,7 +310,14 @@
       },
       "storagePerCapita": 40,
       "defense": 0.7,
-      "housing": 70
+      "housing": 70,
+      "notables": [
+        "Chairwoman of the plots",
+        "Seed keeper",
+        "Night watch",
+        "Herbalist"
+      ],
+      "work": "tending the plots"
     },
     {
       "id": "waterworks",
@@ -300,7 +328,14 @@
       },
       "storagePerCapita": 50,
       "defense": 1.3,
-      "housing": 90
+      "housing": 90,
+      "notables": [
+        "Chief engineer",
+        "Valve keeper",
+        "Pump guard",
+        "Medic"
+      ],
+      "work": "servicing the pumps"
     },
     {
       "id": "workshop",
@@ -314,7 +349,14 @@
       },
       "storagePerCapita": 50,
       "defense": 1,
-      "housing": 80
+      "housing": 80,
+      "notables": [
+        "Foreman",
+        "Parts dealer",
+        "Security chief",
+        "Medic"
+      ],
+      "work": "fixing engines"
     },
     {
       "id": "den",
@@ -327,14 +369,22 @@
       },
       "storagePerCapita": 30,
       "defense": 1.4,
-      "housing": 60
+      "housing": 60,
+      "notables": [
+        "Boss",
+        "Fence",
+        "Enforcer",
+        "Doc"
+      ],
+      "work": "sorting loot"
     },
     {
       "id": "nest",
       "name": "Nest",
       "produces": {},
       "defense": 1.6,
-      "housing": 400
+      "housing": 400,
+      "work": "shambling"
     }
   ],
   "events": [
@@ -505,6 +555,66 @@
       ]
     }
   ],
+  "names": {
+    "first": [
+      "Kasia",
+      "Marek",
+      "Ola",
+      "Bartek",
+      "Gosia",
+      "Tomek",
+      "Zosia",
+      "Piotr",
+      "Ania",
+      "Kuba",
+      "Ewa",
+      "Wojtek",
+      "Magda",
+      "Staszek",
+      "Basia",
+      "Janek",
+      "Halina",
+      "Mirek",
+      "Danka",
+      "Zbyszek",
+      "Jadwiga",
+      "Leszek",
+      "Krysia",
+      "Władek"
+    ],
+    "last": [
+      "Nowak",
+      "Kowalska",
+      "Wiśniewski",
+      "Wójcik",
+      "Kamińska",
+      "Lewandowski",
+      "Zielińska",
+      "Szymański",
+      "Woźniak",
+      "Dąbrowska",
+      "Kozłowski",
+      "Jankowska",
+      "Mazur",
+      "Krawczyk",
+      "Piotrowska",
+      "Grabowski"
+    ],
+    "nick": [
+      "Two-Shots",
+      "the Plumber",
+      "Grandma",
+      "Pierogi",
+      "Lucky",
+      "the Accountant",
+      "Socks",
+      "the Bear",
+      "Tram Driver",
+      "Professor",
+      "Rat King",
+      "Babcia"
+    ]
+  },
   "factionTemplates": [
     {
       "names": [

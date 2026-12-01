@@ -6,7 +6,7 @@
  * moves through `passMinutes`, which also advances the faction simulation hour by hour.
  */
 import { Rng } from '../core/rng';
-import { canPlayerTrade, hostileToPlayer, playerDeed, playerPrice, resolveGroup, Simulation, standing, groupPosition } from '../core';
+import { canPlayerTrade, hostileToPlayer, LocalArea, playerDeed, playerPrice, resolveGroup, resolveRaid, Simulation, standing, groupPosition } from '../core';
 import type { Group, SettlementState, SimEvent, SimState, ThemePack } from '../core';
 import { FISTS, ITEMS, LOOT, RECIPES, type Recipe } from './items';
 import { buildWarsaw, crossesRiver, districtAt, type Geo, type Place, type WarsawWorld } from './warsaw';
@@ -57,6 +57,10 @@ export interface Encounter {
   setting: Setting;
   group?: string;         // sim group id
   place?: string;
+  /** a raid on a settlement the player is at: fight for the defenders */
+  raid?: string;          // sim group id of the raid
+  defend?: string;        // settlement id
+  allies?: EnemySpec[];
   canBribe?: number;      // talony
   fleeChance: number;
 }
@@ -81,8 +85,11 @@ export class Game {
   pending?: Encounter;
   dead = false;
   private nextEnc = 1;
+  /** places near the player, materialized into individual people (level of detail) */
+  locals = new Map<string, LocalArea>();
+  static FOCUS_KM = 1.2;
 
-  constructor(pack: ThemePack, geo: Geo, save?: GameSave) {
+  constructor(pack: ThemePack, geo: Geo, save?: GameSave, opts: { seed?: number } = {}) {
     this.geo = geo;
     this.world = buildWarsaw(geo, save?.seed ?? 'warszawa');
     if (save) {
@@ -94,7 +101,7 @@ export class Game {
     } else {
       this.sim = Simulation.create(pack, this.world.scenario);
       this.places = this.world.places;
-      this.rng = new Rng(Date.now() % 1e9);
+      this.rng = new Rng(opts.seed ?? Date.now() % 1e9);
       const start = this.places.find((p) => p.id === 'muzeum_pow')!;
       this.player = {
         name: 'Survivor', seed: this.rng.int(1, 1e9),
@@ -106,6 +113,56 @@ export class Game {
       this.reveal();
     }
     this.sim.on('*', (e) => this.radio(e));
+    this.sim.on('raid.arrive', (e) => this.onRaidArrive(e.group!, e.settlement!));
+    this.updateFocus();
+  }
+
+  // ───────────────────────────────────────────── level of detail
+
+  /** materialize the places around the player; let go of the ones left behind */
+  updateFocus() {
+    const p = this.player;
+    const near = this.sim.state.settlements
+      .map((s) => this.sim.graph.nodes.get(s.node)!)
+      .filter((n) => Math.hypot(n.x - p.x, n.y - p.y) < Game.FOCUS_KM)
+      .map((n) => n.id);
+    this.sim.setFocus(near);
+    for (const id of [...this.locals.keys()]) if (!near.includes(id)) this.locals.delete(id);
+    for (const id of near) if (!this.locals.has(id)) this.locals.set(id, new LocalArea(this.sim, id, { maxPeople: 30, radius: 70 }));
+  }
+
+  /** raiders reached a place the player is close to: the player gets to decide */
+  private onRaidArrive(groupId: string, settlementId: string) {
+    const s = this.sim.settlement(settlementId);
+    const g = this.sim.state.groups.find((x) => x.id === groupId);
+    if (!s || !g) return;
+    if (this.pending || this.dead) { resolveRaid(this.sim, groupId); return; }
+    const att = this.sim.faction(g.faction)!;
+    const n = this.sim.graph.nodes.get(s.node)!;
+    const here = Math.hypot(n.x - this.player.x, n.y - this.player.y) < 0.45;
+    const local = this.locals.get(s.node);
+    const guards = (local?.npcs ?? []).filter((x) => x.role === 'guard' || x.role === 'leader').slice(0, 3);
+    const k = Math.max(2, Math.min(7, Math.round(g.strength)));
+    this.player.route = [];
+    this.pending = {
+      id: `e${this.nextEnc++}`,
+      title: `${att.name} attack ${s.name}!`,
+      text: here
+        ? `Shouting at the gate. ${att.name} are storming ${s.name}. ${guards[0] ? `${guards[0].name} shoves a spare magazine at you: "You! Can you shoot?"` : 'The defenders are few.'}`
+        : `Gunfire from ${s.name}, ${Math.round(Math.hypot(n.x - this.player.x, n.y - this.player.y) * 1000)} m away: ${att.name} are attacking it. You could run and help.`,
+      faction: g.faction, hostile: true, enemies: Array.from({ length: k }, (_, i) => this.enemy(g.faction, i)), setting: 'city',
+      raid: groupId, defend: s.id, fleeChance: 1,
+      allies: guards.map((x) => ({ name: x.name, hp: 8, aim: 60, mobility: 6, weapon: { ...ITEMS[x.role === 'leader' ? 'pistol' : 'rifle'].weapon! }, seed: x.seed })),
+    };
+  }
+
+  /** the player stays out of it: the dice decide what happens to the settlement */
+  stayOut() {
+    const e = this.pending;
+    if (!e?.raid) return;
+    this.pending = undefined;
+    resolveRaid(this.sim, e.raid);
+    this.say(`You keep your head down. Whatever happens at ${this.sim.settlement(e.defend ?? '')?.name ?? 'the gate'} happens without you.`, 'info');
   }
 
   // ───────────────────────────────────────────── time
@@ -142,6 +199,7 @@ export class Game {
       this.sim.advance(1);
       if (this.sim.day !== before) this.newDay();
     }
+    for (const a of this.locals.values()) a.update(min, this.minute);
   }
 
   private newDay() {
@@ -198,6 +256,7 @@ export class Game {
       used += step;
       this.passMinutes(step, 'walk');
       this.reveal();
+      this.updateFocus();
       this.rollTravelEncounter(step);
     }
     if (!p.route.length && !this.pending) {
@@ -336,6 +395,7 @@ export class Game {
   flee(): boolean {
     const e = this.pending;
     if (!e) return true;
+    if (e.raid) { this.stayOut(); return true; }
     const ok = this.rng.chance(e.fleeChance * (this.player.energy > 30 ? 1 : 0.6));
     this.passMinutes(10, 'walk');
     if (ok || !e.hostile) {
@@ -382,6 +442,9 @@ export class Game {
       const w = weaponOf(c.weapon);
       return { id: c.id, name: c.name, team: 'player', x: 0, y: 0, hp: Math.max(1, Math.round(c.health / 10)), maxHp: 10, ap: 2, aim: c.aim, mobility: 6, weapon: w, ammo: w.melee ? 1 : w.clip, overwatch: false, medkits: 0, meta: { seed: c.seed, faction: c.faction } };
     });
+    for (const [i, a] of (e.allies ?? []).entries()) {
+      squad.push({ id: `ally${i}`, name: a.name, team: 'player', faction: this.sim.settlement(e.defend ?? '')?.faction, x: 0, y: 0, hp: a.hp, maxHp: a.hp, ap: 2, aim: a.aim, mobility: a.mobility, weapon: a.weapon, ammo: a.weapon.clip, overwatch: false, medkits: 0, meta: { seed: a.seed, ally: true } });
+    }
     const enemies: Unit[] = e.enemies.map((s, i) => ({
       id: `en${i}`, name: s.name, team: 'enemy', faction: e.faction, x: 0, y: 0, hp: s.hp, maxHp: s.hp, ap: 0, aim: s.aim, mobility: s.mobility,
       weapon: s.weapon, ammo: s.weapon.clip, overwatch: false, medkits: e.faction === 'straz' ? 1 : 0, meta: { seed: s.seed, faction: e.faction },
@@ -417,7 +480,17 @@ export class Game {
       // everybody likes the people who thin out the infected
       for (const f of this.sim.state.factions) if (!f.monstrous) playerDeed(this.sim, f.id, 0.4 * r.killed, 'killed infected');
     }
-    if (e.group) resolveGroup(this.sim, e.group, { killed: r.killed, destroyed: r.won, byPlayer: true });
+    if (e.raid) {
+      // the game played the raid out; tell the world how it went
+      const alliesDead = r.squad.filter((s) => s.id.startsWith('ally') && s.hp <= 0).length;
+      const s = this.sim.settlement(e.defend ?? '');
+      resolveRaid(this.sim, e.raid, { attackersWon: !r.won, attackersKilled: r.killed, defendersKilled: alliesDead + (r.won ? 0 : 2), playerSide: 'defenders' });
+      if (s && r.won) {
+        playerDeed(this.sim, s.faction, 15, `defended ${s.name}`, 'charity');
+        this.give('talony', 20 + r.killed * 5);
+        this.say(`${s.name} cheers. The ${s.people.find((p) => p.alive && p.role === 0)?.title.toLowerCase() ?? 'leader'} presses ${20 + r.killed * 5} talony into your hand.`, 'good');
+      }
+    } else if (e.group) resolveGroup(this.sim, e.group, { killed: r.killed, destroyed: r.won, byPlayer: true });
     if (e.place) { const pl = this.places.find((x) => x.id === e.place); if (pl && r.won) pl.danger = Math.max(0.05, pl.danger - 0.1); }
     if (p.health <= 0) { this.dead = true; this.say('You fall. The ash settles over you.', 'bad'); }
     this.pending = undefined;

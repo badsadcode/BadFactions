@@ -3,9 +3,13 @@
 **A theme-agnostic simulation of factions, communities, economies and grudges.**
 *Bad Ideas Works: where bad ideas receive suspiciously serious engineering.*
 
-BadFactions runs a living world: settlements that produce, eat, starve and grow; caravans that
-trade along routes; war bands that raid; factions whose opinions of each other (and of the player)
-drift, sour and heal. It knows nothing about maps, graphics or combat. Theme packs (plain JSON)
+BadFactions runs a living world for big open-world games: settlements that produce, eat, starve
+and grow; caravans that trade along routes; war bands that raid; factions whose opinions of each
+other (and of the player) drift, sour and heal; named people who live, remember and die. It runs
+in real time whether the player is there or not. Far away the world is numbers; near the player a
+place materializes into individuals with daily routines, and events that reach it (a raid on the
+camp you're standing in) are handed to the game to play out. When you arrive somewhere, it
+remembers what happened while you were away: the chronicle, the smoke, the graves. It knows nothing about maps, graphics or combat. Theme packs (plain JSON)
 supply the vocabulary, so the same engine runs a post-apocalyptic city, medieval kingdoms or a
 modern war zone.
 

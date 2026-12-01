@@ -63,6 +63,10 @@ export interface SettlementKindDef {
   defense?: number;
   /** soft cap on population */
   housing?: number;
+  /** titles of the named people who run the place; the first is the leader. e.g. ["Commander", "Quartermaster", "Medic"] */
+  notables?: string[];
+  /** what ordinary people here do all day, for local simulation: "tending the plots", "drilling" */
+  work?: string;
 }
 
 /** A random event template. Effects are data, interpreted by events.ts. */
@@ -121,6 +125,8 @@ export interface ThemePack {
   /** used by the scenario generator */
   factionTemplates?: FactionTemplate[];
   placeNames?: string[];
+  /** name pools for the people of this world */
+  names?: { first: string[]; last: string[]; nick?: string[] };
   /** overrides of the engine's tuning numbers (see rules.ts) */
   rules?: Partial<import('./rules').Rules>;
 }
@@ -226,6 +232,42 @@ export interface SettlementState extends SettlementDef {
   shortage: Record<Id, number>;
   /** hour of the last raid suffered (for cooldowns and AI) */
   lastRaided: number;
+  /** the named people of this place (leader first). Ordinary folk are only a number until a game materializes them. */
+  people: Person[];
+}
+
+/**
+ * Somebody with a name. They persist while the place is abstract: they can die in raids, be
+ * deposed, remember the player, and are there when the player walks in.
+ */
+export interface Person {
+  id: Id;
+  name: string;
+  /** index into the settlement kind's `notables` titles (0 = leader) */
+  role: number;
+  title: string;
+  faction: Id;
+  alive: boolean;
+  born: number;      // hour they entered the story
+  died?: number;
+  fate?: string;
+  /** -100 … 100, their personal opinion of the player (on top of the faction's) */
+  likesPlayer: number;
+  /** recent things they lived through, newest last (for dialogue) */
+  memory: string[];
+  seed: number;
+}
+
+/** what a place remembers: one line of its history */
+export interface ChronicleEntry { hour: number; type: SimEventType; text: string; factions?: Id[] }
+
+/** a visible consequence left in the world: smoke, graves, barricades. Fades after `until`. */
+export interface Trace {
+  node: Id;
+  kind: 'smoke' | 'bodies' | 'graves' | 'barricades' | 'abandoned' | 'banners' | 'festive' | 'wreckage';
+  text: string;
+  hour: number;
+  until: number;
 }
 
 export type GroupKind = 'caravan' | 'raid' | 'patrol' | 'migrants';
@@ -245,6 +287,8 @@ export interface Group {
   /** what the caravan should bring back (barter order) */
   order?: Stock;
   returning?: boolean;
+  /** a raid waiting at a focused settlement for the game to play it out (hour it arrived) */
+  waitingSince?: number;
   departed: number;  // hour
 }
 
@@ -270,7 +314,7 @@ export interface SimEvent {
 
 export type SimEventType =
   | 'caravan.depart' | 'caravan.arrive' | 'caravan.lost'
-  | 'raid.depart' | 'raid.result'
+  | 'raid.depart' | 'raid.arrive' | 'raid.result' | 'person.died' | 'person.new'
   | 'stance' | 'event' | 'famine' | 'growth' | 'settlement.captured' | 'settlement.abandoned'
   | 'faction.destroyed' | 'player.rep' | 'player.trade';
 
@@ -290,6 +334,12 @@ export interface SimState {
   incidents: Incident[];
   /** most recent last; trimmed to `logLimit` */
   log: SimEvent[];
+  /** per node: what happened there, newest last (trimmed to rules.chronicleLimit) */
+  chronicle: Record<Id, ChronicleEntry[]>;
+  /** visible consequences still lingering in the world */
+  traces: Trace[];
+  /** nodes the game is simulating in detail right now (the player is there) */
+  focus: Id[];
 }
 
 export const relKey = (a: Id, b: Id) => (a < b ? `${a}|${b}` : `${b}|${a}`);

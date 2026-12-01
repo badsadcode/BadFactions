@@ -5,6 +5,7 @@
  */
 import type { Game } from './world';
 import type { Place } from './warsaw';
+import { tracesAt } from '../core';
 
 export interface Hit { kind: 'settlement' | 'place' | 'group'; id: string; x: number; y: number }
 
@@ -38,6 +39,7 @@ export class MapView {
   private g: CanvasRenderingContext2D;
   cx = 0; cy = 0; scale = 60; // px per km
   hover?: Hit;
+  private mouse: [number, number] = [-1, -1];
   private fog = document.createElement('canvas');
   private drag?: { x: number; y: number; cx: number; cy: number; moved: boolean };
   onClick?: (x: number, y: number, hit?: Hit) => void;
@@ -51,7 +53,7 @@ export class MapView {
       e.preventDefault();
       const [wx, wy] = this.toWorld(e.offsetX, e.offsetY);
       const f = Math.exp(-e.deltaY * 0.0015);
-      this.scale = Math.max(14, Math.min(320, this.scale * f));
+      this.scale = Math.max(14, Math.min(1400, this.scale * f));
       const [nx, ny] = this.toWorld(e.offsetX, e.offsetY);
       this.cx += wx - nx; this.cy += wy - ny;
       this.follow = false;
@@ -63,6 +65,7 @@ export class MapView {
         if (Math.hypot(dx, dy) > 4) { this.drag.moved = true; this.follow = false; }
         if (this.drag.moved) { this.cx = this.drag.cx - dx / this.scale; this.cy = this.drag.cy - dy / this.scale; }
       }
+      this.mouse = [e.offsetX, e.offsetY];
       this.hover = this.hitTest(e.offsetX, e.offsetY);
       canvas.style.cursor = this.hover ? 'pointer' : 'crosshair';
     });
@@ -179,6 +182,45 @@ export class MapView {
       }
     }
 
+    // signs of what happened: smoke, graves, banners (only where you've been)
+    if (this.scale > 26) for (const n of G.sim.graph.nodes.values()) {
+      if (!G.isExplored(n.x, n.y)) continue;
+      const tr = tracesAt(G.sim, n.id);
+      if (!tr.length) continue;
+      const [sx, sy] = S(n.x, n.y);
+      g.font = '14px sans-serif'; g.textAlign = 'center';
+      tr.slice(0, 3).forEach((t, i) => g.fillText(({ smoke: '🔥', bodies: '☠', graves: '✝', barricades: '🛡', abandoned: '🕸', banners: '⚑', festive: '🎉', wreckage: '⚙' } as Record<string, string>)[t.kind] ?? '•', sx - 22 + i * 16, sy - 24));
+    }
+
+    // up close, places come alive: individual people on their daily rounds
+    let npcHover: { name: string; activity: string; x: number; y: number } | undefined;
+    if (this.scale > 160) for (const [node, area] of G.locals) {
+      const c0 = G.sim.graph.nodes.get(node)!;
+      const zoom = Math.max(1, Math.min(2.2, this.scale / 600));
+      const M = (x: number, y: number) => S(c0.x + x / 1000, c0.y + y / 1000);
+      // the place itself: a trampled yard, huts, the fire, watch posts
+      const [cx, cy] = M(0, 0);
+      g.beginPath(); g.arc(cx, cy, (area.radius / 1000) * this.scale * 1.08, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(70,60,44,0.55)'; g.fill(); g.strokeStyle = 'rgba(150,130,90,0.5)'; g.setLineDash([4, 3]); g.stroke(); g.setLineDash([]);
+      const hut = 5 * zoom;
+      for (const [hx, hy] of area.spots.homes) { const [sx, sy] = M(hx, hy); g.fillStyle = '#4a3e2e'; g.fillRect(sx - hut, sy - hut * 0.8, hut * 2, hut * 1.6); g.strokeStyle = '#1a1510'; g.strokeRect(sx - hut, sy - hut * 0.8, hut * 2, hut * 1.6); }
+      for (const [px, py] of area.spots.posts) { const [sx, sy] = M(px, py); g.fillStyle = '#5a5040'; g.fillRect(sx - 3 * zoom, sy - 3 * zoom, 6 * zoom, 6 * zoom); }
+      for (const [tx, ty] of area.spots.stalls) { const [sx, sy] = M(tx, ty); g.fillStyle = '#7a5a2a'; g.fillRect(sx - 4 * zoom, sy - 2 * zoom, 8 * zoom, 4 * zoom); }
+      const flick = 0.7 + Math.sin(performance.now() / 120) * 0.15;
+      g.beginPath(); g.arc(cx, cy, 4 * zoom, 0, Math.PI * 2); g.fillStyle = `rgba(255,${Math.round(140 * flick)},40,0.9)`; g.fill();
+      const grd = g.createRadialGradient(cx, cy, 0, cx, cy, 30 * zoom); grd.addColorStop(0, 'rgba(255,150,50,0.25)'); grd.addColorStop(1, 'rgba(255,150,50,0)');
+      g.fillStyle = grd; g.fillRect(cx - 30 * zoom, cy - 30 * zoom, 60 * zoom, 60 * zoom);
+      for (const n of area.npcs) {
+        const [sx, sy] = S(c0.x + n.x / 1000, c0.y + n.y / 1000);
+        const f = G.sim.faction(n.faction);
+        const r = (n.role === 'leader' ? 4.5 : n.role === 'notable' ? 3.8 : n.role === 'child' ? 2.2 : 3) * zoom;
+        g.beginPath(); g.arc(sx, sy, r, 0, Math.PI * 2);
+        g.fillStyle = n.role === 'raider' ? '#ff4030' : n.activity === 'sleeping' ? '#555' : f?.color ?? '#ccc'; g.fill();
+        g.lineWidth = n.role === 'leader' || n.role === 'notable' ? 1.5 : 0.8; g.strokeStyle = n.role === 'leader' ? '#ffe080' : '#000'; g.stroke();
+        if (Math.hypot(sx - this.mouse[0], sy - this.mouse[1]) < 4 + r) npcHover = { name: n.title ? `${n.name}, ${n.title.toLowerCase()}` : n.name, activity: n.activity, x: sx, y: sy };
+      }
+    }
+
     // groups on the move
     for (const gr of G.sim.state.groups) {
       const [x, y] = G.groupXY(gr);
@@ -229,6 +271,14 @@ export class MapView {
     const mk = icon('../ui/map_marker_player');
     if (mk.complete && mk.naturalWidth) g.drawImage(mk, px - 14, py - 24, 28, 28);
     else { g.beginPath(); g.arc(px, py, 6, 0, Math.PI * 2); g.fillStyle = '#e8c060'; g.fill(); }
+
+    if (npcHover) {
+      g.font = '13px "Barlow Condensed", sans-serif'; g.textAlign = 'left';
+      const text = `${npcHover.name}: ${npcHover.activity}`;
+      const w = g.measureText(text).width + 12;
+      g.fillStyle = 'rgba(10,9,7,0.9)'; g.fillRect(npcHover.x + 8, npcHover.y - 24, w, 20);
+      g.fillStyle = '#e6dcc4'; g.fillText(text, npcHover.x + 14, npcHover.y - 10);
+    }
 
     // night tint
     if (G.clock().night) { g.fillStyle = 'rgba(10,20,50,0.28)'; g.fillRect(0, 0, W, H); }

@@ -25,6 +25,8 @@ import { moveGroups, planCaravans, planRaids } from './systems/groups';
 import { runRandomEvents } from './systems/events';
 import { driftPlayerRep } from './systems/player';
 import { validateScenario } from './validate';
+import { record, pruneTraces } from './chronicle';
+import { runPeople, seedPeople } from './systems/people';
 
 type Listener = (e: SimEvent) => void;
 
@@ -82,14 +84,19 @@ export class Simulation {
         popAcc: 0,
         shortage: {},
         lastRaided: -1e9,
+        people: [],
       })),
       relations: {},
       stances: {},
       groups: [],
       incidents: [],
       log: [],
+      chronicle: {},
+      traces: [],
+      focus: [],
     };
     const sim = new Simulation(pack, state);
+    seedPeople(sim);
     // starting opinions: what the traits say, overridden by the scenario's explicit relations
     const fs = state.factions;
     for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) {
@@ -107,7 +114,12 @@ export class Simulation {
   static load(pack: ThemePack, save: SimState | string): Simulation {
     const state = typeof save === 'string' ? (JSON.parse(save) as SimState) : structuredClone(save);
     if (state.format !== 'badfactions-state') throw new Error('not a BadFactions save');
-    return new Simulation(pack, state);
+    // saves from before the living-world update
+    state.chronicle ??= {}; state.traces ??= []; state.focus ??= [];
+    const sim = new Simulation(pack, state);
+    for (const s of state.settlements) s.people ??= [];
+    seedPeople(sim);
+    return sim;
   }
 
   save(): SimState {
@@ -134,7 +146,9 @@ export class Simulation {
       planCaravans(this);
       planRaids(this);
       runRandomEvents(this);
+      runPeople(this);
       driftPlayerRep(this);
+      pruneTraces(this);
       this.pruneIncidents();
     }
   }
@@ -164,6 +178,16 @@ export class Simulation {
     return s !== 'war' && s !== 'hostile';
   }
   isMonstrous(id: Id) { return !!this.faction(id)?.monstrous; }
+
+  // ───────────────────────────────────────────────────────── level of detail
+
+  /**
+   * Tell the simulation which places the game is simulating in detail (where the player is).
+   * Raids that reach a focused place wait for the game (`raid.arrive` → `resolveRaid`) instead of
+   * being decided by dice. Everything else keeps running as usual.
+   */
+  setFocus(nodes: Id[]) { this.state.focus = [...new Set(nodes)].sort(); }
+  isFocused(node: Id) { return this.state.focus.includes(node); }
 
   /** opinion two factions "naturally" have of each other, from their traits alone */
   baseline(a: FactionState, b: FactionState): number {
@@ -269,6 +293,7 @@ export class Simulation {
   emit(type: SimEventType, text: string, extra: Omit<SimEvent, 'hour' | 'type' | 'text'> = {}) {
     const e: SimEvent = { hour: this.state.hour, type, text, ...extra };
     this.state.log.push(e);
+    record(this, e);
     if (this.state.log.length > this.rules.logLimit) this.state.log.splice(0, this.state.log.length - this.rules.logLimit);
     for (const fn of this.listeners.get(type) ?? []) fn(e);
     for (const fn of this.listeners.get('*') ?? []) fn(e);

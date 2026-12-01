@@ -210,7 +210,14 @@
       },
       "storagePerCapita": 120,
       "defense": 2.5,
-      "housing": 600
+      "housing": 600,
+      "notables": [
+        "Colonel",
+        "Logistics officer",
+        "Sergeant major",
+        "Medic"
+      ],
+      "work": "running drills"
     },
     {
       "id": "outpost",
@@ -223,7 +230,14 @@
       },
       "storagePerCapita": 60,
       "defense": 2,
-      "housing": 60
+      "housing": 60,
+      "notables": [
+        "Lieutenant",
+        "Radio operator",
+        "Sergeant",
+        "Medic"
+      ],
+      "work": "filling sandbags"
     },
     {
       "id": "town",
@@ -237,7 +251,14 @@
       },
       "storagePerCapita": 50,
       "defense": 0.4,
-      "housing": 3000
+      "housing": 3000,
+      "notables": [
+        "Mayor",
+        "Shopkeeper",
+        "Police chief",
+        "Doctor"
+      ],
+      "work": "getting by"
     },
     {
       "id": "compound",
@@ -250,7 +271,14 @@
       },
       "storagePerCapita": 100,
       "defense": 1.6,
-      "housing": 200
+      "housing": 200,
+      "notables": [
+        "Patron",
+        "Accountant",
+        "Head of security",
+        "Doctor"
+      ],
+      "work": "counting money"
     },
     {
       "id": "airfield",
@@ -264,7 +292,14 @@
       },
       "storagePerCapita": 200,
       "defense": 2,
-      "housing": 400
+      "housing": 400,
+      "notables": [
+        "Base commander",
+        "Fuel officer",
+        "Security chief",
+        "Flight surgeon"
+      ],
+      "work": "servicing aircraft"
     },
     {
       "id": "hideout",
@@ -277,7 +312,14 @@
       },
       "storagePerCapita": 40,
       "defense": 1.5,
-      "housing": 120
+      "housing": 120,
+      "notables": [
+        "Commander",
+        "Smuggler",
+        "Fighter",
+        "Medic"
+      ],
+      "work": "cleaning weapons"
     }
   ],
   "events": [
@@ -389,6 +431,46 @@
       ]
     }
   ],
+  "names": {
+    "first": [
+      "Ahmed",
+      "Lena",
+      "Viktor",
+      "Sara",
+      "Dmitri",
+      "Amira",
+      "Jonas",
+      "Nadia",
+      "Omar",
+      "Elena",
+      "Karim",
+      "Mila",
+      "Pavel",
+      "Yusuf",
+      "Anya",
+      "Tariq"
+    ],
+    "last": [
+      "Haddad",
+      "Petrov",
+      "Novak",
+      "Rahimi",
+      "Kovač",
+      "Saleh",
+      "Ivanova",
+      "Brandt",
+      "Kaya",
+      "Morales"
+    ],
+    "nick": [
+      "Doc",
+      "Sparks",
+      "Ghost",
+      "Tiny",
+      "Boss",
+      "Padre"
+    ]
+  },
   "factionTemplates": [
     {
       "names": [

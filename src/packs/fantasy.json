@@ -207,7 +207,14 @@
       },
       "storagePerCapita": 60,
       "defense": 0.6,
-      "housing": 200
+      "housing": 200,
+      "notables": [
+        "Reeve",
+        "Miller",
+        "Constable",
+        "Wise woman"
+      ],
+      "work": "working the fields"
     },
     {
       "id": "castle",
@@ -220,7 +227,14 @@
       },
       "storagePerCapita": 80,
       "defense": 2.5,
-      "housing": 150
+      "housing": 150,
+      "notables": [
+        "Lord",
+        "Steward",
+        "Master-at-arms",
+        "Physician"
+      ],
+      "work": "training at arms"
     },
     {
       "id": "town",
@@ -234,7 +248,14 @@
       },
       "storagePerCapita": 100,
       "defense": 1,
-      "housing": 400
+      "housing": 400,
+      "notables": [
+        "Mayor",
+        "Guildmaster",
+        "Watch captain",
+        "Apothecary"
+      ],
+      "work": "plying their trades"
     },
     {
       "id": "abbey",
@@ -246,7 +267,14 @@
       },
       "storagePerCapita": 60,
       "defense": 0.7,
-      "housing": 120
+      "housing": 120,
+      "notables": [
+        "Abbot",
+        "Cellarer",
+        "Lay brother",
+        "Infirmarian"
+      ],
+      "work": "praying and brewing"
     },
     {
       "id": "hold",
@@ -260,7 +288,14 @@
       },
       "storagePerCapita": 90,
       "defense": 2.2,
-      "housing": 250
+      "housing": 250,
+      "notables": [
+        "Thane",
+        "Runesmith",
+        "Shieldbearer",
+        "Healer"
+      ],
+      "work": "mining"
     },
     {
       "id": "warcamp",
@@ -272,14 +307,22 @@
       },
       "storagePerCapita": 40,
       "defense": 1.8,
-      "housing": 200
+      "housing": 200,
+      "notables": [
+        "Warchief",
+        "Loot-keeper",
+        "Champion",
+        "Shaman"
+      ],
+      "work": "sharpening blades"
     },
     {
       "id": "barrow",
       "name": "Barrow",
       "produces": {},
       "defense": 2,
-      "housing": 500
+      "housing": 500,
+      "work": "lurching"
     }
   ],
   "events": [
@@ -414,6 +457,48 @@
       ]
     }
   ],
+  "names": {
+    "first": [
+      "Aldric",
+      "Brienne",
+      "Cedric",
+      "Dagna",
+      "Edric",
+      "Freya",
+      "Garrick",
+      "Helena",
+      "Isolde",
+      "Jorund",
+      "Kaela",
+      "Leofric",
+      "Maren",
+      "Osric",
+      "Rowena",
+      "Tamsin",
+      "Ulric",
+      "Wynn"
+    ],
+    "last": [
+      "of Ashford",
+      "Blackwood",
+      "Stonehelm",
+      "Greymantle",
+      "Thorne",
+      "Ironfoot",
+      "Fairweather",
+      "Brightwater",
+      "Oakhart",
+      "Mossbrook"
+    ],
+    "nick": [
+      "the Bold",
+      "the Pious",
+      "Ironhand",
+      "the Lame",
+      "Half-Elf",
+      "the Younger"
+    ]
+  },
   "factionTemplates": [
     {
       "names": [

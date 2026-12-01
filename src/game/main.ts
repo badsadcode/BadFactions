@@ -4,7 +4,7 @@
  */
 import './style.css';
 import { PACKS } from '../packs';
-import { standing } from '../core';
+import { ago, historyAt, standing, tracesAt } from '../core';
 import type { SettlementState } from '../core';
 import { Battle } from '../tactics/rules';
 import { deployment, generateBattleMap } from '../tactics/mapgen';
@@ -112,6 +112,7 @@ function start(g: Game) {
         <button class="btn icon" data-act="rest" title="Rest 1 hour (R)">${ico('act_rest')}Rest</button>
         <button class="btn icon" data-act="sleep" title="Sleep 8 hours">${ico('stat_fatigue')}Sleep</button>
         <button class="btn icon" data-act="center" title="Center on you (Space)">${ico('act_move')}Me</button>
+        <button class="btn icon" data-act="look" title="Zoom in and watch the people around you (L)">${ico('act_talk')}Look</button>
         <button class="btn icon" data-act="save" title="Save">${ico('act_wait')}Save</button>
       </div>
       <div id="modal"></div>
@@ -135,6 +136,7 @@ function start(g: Game) {
     else if (k === 'f') toggleModal('factions');
     else if (k === 'j') toggleModal('jobs');
     else if (k === 'r') act('rest');
+    else if (k === 'l') act('look');
     else if (k === ' ') { e.preventDefault(); view.centerOnPlayer(); }
   };
   setSpeed(1);
@@ -146,11 +148,13 @@ function start(g: Game) {
   const frame = (now: number) => {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    if (!battleOpen && !modal && !game.pending && !game.dead && speed > 0 && game.player.route.length) {
-      game.walk(dt * SPEEDS[speed]);
+    if (!battleOpen && !modal && !game.pending && !game.dead && speed > 0) {
+      // the world never waits: walking or standing still, time flows (slower when you idle)
+      if (game.player.route.length) game.walk(dt * SPEEDS[speed]);
+      else game.passMinutes((dt * SPEEDS[speed]) / 3, 'idle');
       sideTimer += dt;
-      if (!game.player.route.length || sideTimer > 0.5) { sideTimer = 0; renderSide(); }
-      if (game.pending) showEncounter(game.pending);
+      if (sideTimer > (game.player.route.length ? 0.5 : 1.5)) { sideTimer = 0; renderSide(); }
+      if (game.pending) { renderSide(); showEncounter(game.pending); }
     }
     if (game.dead && !$('#modal').innerHTML.includes('death')) showDeath();
     updateTop();
@@ -223,6 +227,7 @@ function renderSide() {
   if (s) html += settlementPanel(s);
   else if (pl) {
     html += `<div class="place"><h3>${esc(pl.name)}</h3>${pl.blurb ? `<p class="blurb">${esc(pl.blurb)}</p>` : ''}
+      ${livingPanel(pl.id)}
       <p>Picked over: <b>${pl.loot > 0.7 ? 'barely' : pl.loot > 0.4 ? 'partly' : pl.loot > 0.15 ? 'mostly' : 'completely'}</b> · Danger: <b>${pl.danger > 0.6 ? 'high' : pl.danger > 0.35 ? 'medium' : 'low'}</b></p>
       <button class="btn icon" id="scav">${ico('act_scavenge')}Scavenge (${p.inv.crowbar ? '1.5' : '2'} h)</button></div>`;
   } else if (!p.route.length) html += `<p class="hint">Click anywhere on the map to walk there. Click a place or settlement to go to it.</p>`;
@@ -239,7 +244,7 @@ function settlementPanel(s: SettlementState) {
   const lm = game.world.landmarks.find((l) => `s_${l.id}` === s.id);
   if (f.monstrous) {
     return `<div class="settle hostile"><h3>${ico(f.emblem ?? 'emb_skull', 'emb')}${esc(s.name)}</h3><p class="blurb">${esc(lm?.blurb ?? '')}</p>
-      <p>A nest of <b>${esc(f.name)}</b>. Roughly ${s.population} of them.</p>
+      <p>A nest of <b>${esc(f.name)}</b>. Roughly ${s.population} of them.</p>${livingPanel(s.node)}
       <button class="btn icon danger" id="assault">${ico('act_attack')}Burn it out</button></div>`;
   }
   const st = standing(f.playerRep);
@@ -250,6 +255,7 @@ function settlementPanel(s: SettlementState) {
     <p class="fac" style="color:${f.color}">${esc(f.name)} · ${kind} · ${s.population} people</p>
     ${lm ? `<p class="blurb">${esc(lm.blurb)}</p>` : ''}
     <p>They consider you <b class="st ${st}">${st}</b>. Morale ${s.morale > 60 ? 'good' : s.morale > 35 ? 'tense' : 'desperate'}.</p>
+    ${livingPanel(s.node, s)}
     ${open ? `<div class="acts">
       <button class="btn icon" id="trade">${ico('act_trade')}Trade</button>
       <button class="btn icon" id="inn">${ico('act_rest')}Pay for a bed</button>
@@ -260,6 +266,33 @@ function settlementPanel(s: SettlementState) {
     ${game.recruits(s).length ? `<h4>For hire</h4>${game.recruits(s).map((c, i) => `<div class="job"><img src="${portrait(c.seed, { color: f.color, size: 40 })}"><span>${esc(c.name)}<small> · aim ${c.aim} · ${ITEMS[c.weapon!].name}</small></span><button class="btn sm" data-hire="${i}">${game.hireCost(c)} t.</button></div>`).join('')}` : f.playerRep < 15 ? '<p class="hint">Nobody here will follow a stranger. Earn their trust.</p>' : ''}`
     : `<p class="bad">The gate stays shut. Someone racks a shotgun.</p><button class="btn icon danger" id="assault">${ico('act_attack')}Attack</button>`}
   </div>`;
+}
+
+/** what you see and hear when you arrive: signs of recent events, who runs the place, its story */
+function livingPanel(node: string, s?: SettlementState) {
+  const signs = tracesAt(game.sim, node);
+  const hist = historyAt(game.sim, node, 24 * 21).slice(-5).reverse();
+  const people = (s?.people ?? []).filter((p) => p.alive);
+  const graves = (s?.people ?? []).filter((p) => !p.alive);
+  const mood = (v: number) => v > 30 ? 'likes you' : v > 5 ? 'nods at you' : v > -10 ? 'eyes you' : v > -40 ? 'scowls' : 'spits';
+  const local = game.locals.get(node);
+  const busy = local ? summarize(local.npcs.filter((n) => n.role !== 'visitor' && n.role !== 'raider').map((n) => n.activity)) : '';
+  return `${signs.length ? `<div class="signs">${signs.map((t) => `<p>${traceIcon(t.kind)} ${esc(t.text)}</p>`).join('')}</div>` : ''}
+    ${busy ? `<p class="busy">Around you: ${esc(busy)}.</p>` : ''}
+    ${people.length ? `<h4>People</h4><div class="people">${people.map((p) => `<div class="person"><img src="${portrait(p.seed, { color: game.sim.faction(p.faction)?.color, size: 40 })}"><span><b>${esc(p.name)}</b><br><small>${esc(p.title)} · ${mood(p.likesPlayer)}</small></span></div>`).join('')}</div>` : ''}
+    ${graves.length ? `<p class="hint">Remembered: ${graves.map((p) => `${esc(p.name)} (${esc(p.title.toLowerCase())}), ${esc(p.fate ?? 'gone')}`).join('; ')}.</p>` : ''}
+    ${hist.length ? `<h4>Lately</h4><div class="hist">${hist.map((h) => `<p><small>${ago(game.hour, h.hour)}</small> ${esc(h.text)}</p>`).join('')}</div>` : ''}`;
+}
+
+function traceIcon(k: string) {
+  return ({ smoke: '🔥', bodies: '☠', graves: '✝', barricades: '🛡', abandoned: '🕸', banners: '⚑', festive: '🎉', wreckage: '⚙' } as Record<string, string>)[k] ?? '•';
+}
+
+/** "6 tending the plots, 3 on watch, 2 eating" */
+function summarize(acts: string[]) {
+  const m = new Map<string, number>();
+  for (const a of acts) m.set(a, (m.get(a) ?? 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([a, n]) => `${n} ${a}`).join(', ');
 }
 
 function bindSettlement(s?: SettlementState) {
@@ -288,7 +321,11 @@ function talk(s: SettlementState) {
     short.length ? `"We're short on ${short.join(' and ')}. Bring some, you'll be paid."` : `"Stores are fine. For now."`,
     `"Heard on the radio: ${esc(rumour)}"`,
   ].filter(Boolean);
-  showModal(`<div class="panel dialog"><div class="who"><img src="${portrait(rng.int(1, 1e9), { color: f.color })}"><div><h3>${esc(s.name)}</h3><p style="color:${f.color}">${esc(f.name)}</p></div></div>
+  const leader = s.people.find((p) => p.alive && p.role === 0) ?? s.people.find((p) => p.alive);
+  if (leader?.memory.length) lines.splice(1, 0, `"I still think about ${esc(leader.memory[leader.memory.length - 1].replace(/\.$/, ''))}."`);
+  if (leader && leader.likesPlayer > 30) lines.push(`"You're all right, you know. For a stranger."`);
+  if (leader && leader.likesPlayer < -20) lines.push(`"Say your piece and go. I haven't forgotten."`);
+  showModal(`<div class="panel dialog"><div class="who"><img src="${portrait(leader?.seed ?? rng.int(1, 1e9), { color: f.color })}"><div><h3>${esc(leader?.name ?? s.name)}</h3><p style="color:${f.color}">${esc(leader ? `${leader.title}, ${s.name}` : f.name)}</p></div></div>
     ${lines.map((l) => `<p>${l}</p>`).join('')}<button class="btn" data-close>Leave</button></div>`, 'talk');
   game.passMinutes(15);
 }
@@ -298,6 +335,7 @@ function act(a: string) {
   if (a === 'rest') game.rest(1);
   if (a === 'sleep') game.rest(8);
   if (a === 'center') view.centerOnPlayer();
+  if (a === 'look') { view.centerOnPlayer(); view.scale = view.scale > 300 ? 60 : 1300; }
   if (a === 'save') saveGame();
   if (game.pending) showEncounter(game.pending);
   renderSide();
@@ -421,11 +459,12 @@ function showEncounter(e: Encounter) {
   showModal(`<div class="panel dialog encounter">
     <div class="who"><img src="${portrait(e.enemies[0]?.seed ?? 7, { color: f?.color ?? '#5a4a3a', kind })}"><div><h3>${esc(e.title)}</h3>${f ? `<p style="color:${f.color}">${esc(f.name)}</p>` : ''}</div></div>
     <p>${esc(e.text)}</p>
+    ${e.allies?.length ? `<p class="enc-foes">On your side: ${e.allies.map((x) => `<span>${esc(x.name)}</span>`).join('')}</p>` : ''}
     ${e.enemies.length ? `<p class="enc-foes">${e.enemies.map((x) => `<span>${esc(x.name)} <small>(${x.weapon.name})</small></span>`).join('')}</p>` : ''}
     <div class="acts">
-      ${e.enemies.length ? `<button class="btn icon ${e.hostile ? 'primary' : 'danger'}" id="fight">${ico('act_attack')}${e.hostile ? 'Fight' : 'Attack them'}</button>` : ''}
+      ${e.enemies.length ? `<button class="btn icon ${e.hostile ? 'primary' : 'danger'}" id="fight">${ico('act_attack')}${e.raid ? 'Defend them' : e.hostile ? 'Fight' : 'Attack them'}</button>` : ''}
       ${e.canBribe ? `<button class="btn icon" id="bribe" ${talony < e.canBribe ? 'disabled' : ''}>${ico('coins')}Pay ${e.canBribe} talony</button>` : ''}
-      ${e.fleeChance > 0 || !e.hostile ? `<button class="btn icon" id="flee">${ico('act_travel')}${e.hostile ? `Run (${Math.round(e.fleeChance * 100)}%)` : 'Move on'}</button>` : ''}
+      ${e.fleeChance > 0 || !e.hostile ? `<button class="btn icon" id="flee">${ico('act_travel')}${e.raid ? 'Stay out of it' : e.hostile ? `Run (${Math.round(e.fleeChance * 100)}%)` : 'Move on'}</button>` : ''}
     </div></div>`, 'encounter');
   setSpeed(0);
   $('#fight')?.addEventListener('click', () => { if (!e.hostile) game.provoke(); startBattle(e); });
