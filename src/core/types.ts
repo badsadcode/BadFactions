@@ -196,6 +196,8 @@ export interface Scenario {
   relations?: RelationDef[];
   /** hours since the scenario's day 0 at which the simulation starts */
   startHour?: number;
+  /** tuning for this world on top of the pack's (a dense city needs shorter ranges than a kingdom) */
+  rules?: Partial<import('./rules').Rules>;
 }
 
 // ─────────────────────────────────────────────────────────────── live state

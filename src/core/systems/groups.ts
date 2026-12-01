@@ -230,7 +230,7 @@ function trade(sim: Simulation, g: Group, dest: SettlementState) {
   if (credit >= 1 && sim.pack.currency) back[sim.pack.currency] = (back[sim.pack.currency] ?? 0) + Math.floor(credit);
   g.cargo = back; g.order = undefined;
   if (dest.faction !== g.faction) {
-    sim.incident(g.faction, dest.faction, 2, 'trade');
+    sim.incident(g.faction, dest.faction, 1, 'trade');
   }
   sim.emit('caravan.arrive', `A ${sim.pack.terms.caravan.toLowerCase()} from ${sim.settlement(g.from)?.name ?? '?'} traded at ${dest.name}.`, { settlement: dest.id, group: g.id, factions: [g.faction, dest.faction] });
   turnAround(sim, g, sim.settlement(g.from));

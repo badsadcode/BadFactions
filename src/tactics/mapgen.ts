@@ -25,7 +25,7 @@ export function generateBattleMap(seed: number | string, setting: Setting = 'cit
   };
 
   const mix = {
-    city: { buildings: 4, cars: 5, barricades: 6, rubble: 18, trees: 0 },
+    city: { buildings: 3, cars: 5, barricades: 7, rubble: 18, trees: 0 },
     suburb: { buildings: 3, cars: 3, barricades: 4, rubble: 10, trees: 6 },
     park: { buildings: 1, cars: 1, barricades: 4, rubble: 6, trees: 14 },
     industrial: { buildings: 3, cars: 2, barricades: 5, rubble: 14, trees: 0 },

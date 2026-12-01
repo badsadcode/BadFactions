@@ -65,6 +65,7 @@ export function generateScenario(pack: ThemePack, opts: GenerateOptions = {}): S
   const free = rng.shuffle([...nodes]);
   const nF = opts.factions ?? 5;
   const usedNames = new Set<string>();
+  const usedColors = new Set<string>();
   for (let i = 0; i < nF + (opts.monsters !== false && monster ? 1 : 0); i++) {
     const isMonster = i >= nF;
     const t = isMonster ? monster! : rng.pick(normal.length ? normal : templates);
@@ -77,7 +78,7 @@ export function generateScenario(pack: ThemePack, opts: GenerateOptions = {}): S
     const id = `f${i}`;
     const traits = rng.pick(t.traits);
     factions.push({
-      id, name, traits: [...traits], color: t.colors[i % t.colors.length] ?? rng.pick(t.colors), emblem: rng.pick(t.emblems),
+      id, name, traits: [...traits], color: pickColor(t.colors, usedColors, i), emblem: rng.pick(t.emblems),
       monstrous: isMonster || undefined,
       behaviour: { aggression: round(rng.range(0.1, 0.7)), trade: round(rng.range(0.2, 0.9)), expansion: round(rng.range(0.1, 0.6)) },
       playerRep: isMonster ? -100 : Math.round(rng.range(-15, 15)),
@@ -109,6 +110,18 @@ export function starterStock(pack: ThemePack, pop: number, rng: Rng) {
   }
   stock[pack.currency] = Math.round(pop * rng.range(2, 6));
   return stock;
+}
+
+/** the template's first unused colour; if all are taken, a fresh hue (golden-angle steps) */
+function pickColor(colors: string[], used: Set<string>, i: number) {
+  let c = colors.find((x) => !used.has(x));
+  if (!c) {
+    const h = (i * 137.508) % 360, s = 0.45, l = 0.5;
+    const f = (n: number) => { const k = (n + h / 30) % 12; const a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+    c = '#' + [f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+  used.add(c);
+  return c;
 }
 
 const dist = (a: NodeDef, b: NodeDef) => Math.hypot(a.x - b.x, a.y - b.y);

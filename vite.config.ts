@@ -6,6 +6,7 @@ export default defineConfig({
   base: './',
   build: {
     target: 'es2022',
+    chunkSizeWarningLimit: 900, // three.js is big; one chunk is fine for a game
     rollupOptions: {
       input: {
         index: resolve(__dirname, 'index.html'),

@@ -43,7 +43,7 @@ export class Simulation {
 
   private constructor(pack: ThemePack, state: SimState) {
     this.pack = pack;
-    this.rules = { ...DEFAULT_RULES, ...pack.rules };
+    this.rules = { ...DEFAULT_RULES, ...pack.rules, ...state.scenario.rules };
     this.state = state;
     this.graph = new Graph(state.scenario.nodes, state.scenario.edges);
     this.rng = new Rng(state.rng);
@@ -248,7 +248,8 @@ export class Simulation {
         v += i.amount * Math.pow(0.5, (this.state.hour - i.hour) / half);
       }
     }
-    return v;
+    // memories matter, but a hundred caravans don't make two clans blood brothers
+    return Math.max(-60, Math.min(40, v));
   }
 
   private pruneIncidents() {
