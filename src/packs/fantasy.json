@@ -1,0 +1,672 @@
+{
+  "format": "badfactions-pack",
+  "version": 1,
+  "id": "fantasy",
+  "name": "Fantasy kingdoms",
+  "description": "Barons, abbeys, dwarven holds, orc warbands and something old that wakes in the barrows.",
+  "terms": {
+    "faction": "House",
+    "factions": "Houses",
+    "settlement": "Holding",
+    "caravan": "Wagon train",
+    "raid": "Warband",
+    "currency": "Gold"
+  },
+  "currency": "gold",
+  "resources": [
+    {
+      "id": "grain",
+      "name": "Grain",
+      "basePrice": 2,
+      "perCapitaDaily": 1,
+      "spoilDaily": 0.004,
+      "essential": true,
+      "tags": [
+        "food"
+      ]
+    },
+    {
+      "id": "ale",
+      "name": "Ale",
+      "basePrice": 3,
+      "perCapitaDaily": 0.3,
+      "spoilDaily": 0.01,
+      "tags": [
+        "luxury"
+      ]
+    },
+    {
+      "id": "timber",
+      "name": "Timber",
+      "basePrice": 2,
+      "perCapitaDaily": 0.05,
+      "tags": [
+        "material"
+      ]
+    },
+    {
+      "id": "iron",
+      "name": "Iron",
+      "basePrice": 6,
+      "tags": [
+        "material"
+      ]
+    },
+    {
+      "id": "arms",
+      "name": "Arms",
+      "basePrice": 18,
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "id": "herbs",
+      "name": "Herbs",
+      "basePrice": 8,
+      "perCapitaDaily": 0.01,
+      "spoilDaily": 0.02,
+      "tags": [
+        "medical"
+      ]
+    },
+    {
+      "id": "gold",
+      "name": "Gold",
+      "basePrice": 1,
+      "tags": [
+        "currency"
+      ]
+    }
+  ],
+  "traits": [
+    {
+      "id": "chivalrous",
+      "name": "Chivalrous",
+      "description": "Honour, banners and very long speeches.",
+      "aggression": 0.05,
+      "kinship": 15,
+      "opinions": {
+        "orcish": -40,
+        "undead": -100,
+        "greedy": -15
+      },
+      "deedWeights": {
+        "murder": 2,
+        "charity": 1.5
+      }
+    },
+    {
+      "id": "pious",
+      "name": "Pious",
+      "description": "The gods are watching. So is the abbot.",
+      "trade": -0.05,
+      "aggression": -0.1,
+      "kinship": 20,
+      "opinions": {
+        "undead": -100,
+        "arcane": -25
+      },
+      "deedWeights": {
+        "charity": 2
+      }
+    },
+    {
+      "id": "greedy",
+      "name": "Greedy",
+      "description": "Coin first, questions never.",
+      "trade": 0.35,
+      "opinions": {
+        "greedy": -5
+      },
+      "deedWeights": {
+        "trade": 2,
+        "theft": 1.8
+      }
+    },
+    {
+      "id": "warlike",
+      "name": "Warlike",
+      "description": "A season without war is a wasted season.",
+      "aggression": 0.4,
+      "expansion": 0.3,
+      "opinions": {
+        "pious": -10
+      },
+      "deedWeights": {
+        "murder": 0.6
+      }
+    },
+    {
+      "id": "elven",
+      "name": "Elven",
+      "description": "Old, patient and quietly disappointed in everyone.",
+      "trade": -0.1,
+      "aggression": -0.1,
+      "kinship": 25,
+      "opinions": {
+        "dwarven": -20,
+        "orcish": -50
+      }
+    },
+    {
+      "id": "dwarven",
+      "name": "Dwarven",
+      "description": "Stone, steel, beer and grudges kept in ledgers.",
+      "trade": 0.2,
+      "kinship": 25,
+      "opinions": {
+        "elven": -20,
+        "orcish": -45,
+        "greedy": 10
+      }
+    },
+    {
+      "id": "orcish",
+      "name": "Orcish",
+      "description": "Loud, strong, and keen to prove both.",
+      "aggression": 0.35,
+      "trade": -0.2,
+      "expansion": 0.25,
+      "kinship": 10,
+      "opinions": {
+        "elven": -40,
+        "dwarven": -40
+      },
+      "deedWeights": {
+        "theft": 0.4
+      }
+    },
+    {
+      "id": "arcane",
+      "name": "Arcane",
+      "description": "Towers, tomes and occasional explosions.",
+      "trade": 0.05,
+      "opinions": {
+        "pious": -20
+      }
+    },
+    {
+      "id": "undead",
+      "name": "Undead",
+      "description": "They were buried. They got better.",
+      "aggression": 0.6,
+      "trade": -1,
+      "expansion": 0.4
+    }
+  ],
+  "settlementKinds": [
+    {
+      "id": "village",
+      "name": "Village",
+      "produces": {
+        "grain": 3.5,
+        "ale": 0.7,
+        "timber": 0.4,
+        "herbs": 0.03
+      },
+      "storagePerCapita": 60,
+      "defense": 0.6,
+      "housing": 200
+    },
+    {
+      "id": "castle",
+      "name": "Castle",
+      "produces": {
+        "grain": 2.0,
+        "arms": 0.08,
+        "gold": 0.5,
+        "timber": 0.1
+      },
+      "storagePerCapita": 80,
+      "defense": 2.5,
+      "housing": 150
+    },
+    {
+      "id": "town",
+      "name": "Market town",
+      "produces": {
+        "grain": 2.2,
+        "ale": 0.7,
+        "gold": 1.5,
+        "arms": 0.03,
+        "timber": 0.1
+      },
+      "storagePerCapita": 100,
+      "defense": 1,
+      "housing": 400
+    },
+    {
+      "id": "abbey",
+      "name": "Abbey",
+      "produces": {
+        "grain": 3.2,
+        "ale": 1.0,
+        "herbs": 0.15
+      },
+      "storagePerCapita": 60,
+      "defense": 0.7,
+      "housing": 120
+    },
+    {
+      "id": "hold",
+      "name": "Mountain hold",
+      "produces": {
+        "iron": 0.8,
+        "arms": 0.15,
+        "grain": 2.0,
+        "ale": 0.6,
+        "gold": 0.3
+      },
+      "storagePerCapita": 90,
+      "defense": 2.2,
+      "housing": 250
+    },
+    {
+      "id": "warcamp",
+      "name": "War camp",
+      "produces": {
+        "grain": 1.8,
+        "timber": 0.6,
+        "arms": 0.06
+      },
+      "storagePerCapita": 40,
+      "defense": 1.8,
+      "housing": 200
+    },
+    {
+      "id": "barrow",
+      "name": "Barrow",
+      "produces": {},
+      "defense": 2,
+      "housing": 500
+    }
+  ],
+  "events": [
+    {
+      "id": "harvest",
+      "text": "A golden harvest at {settlement}.",
+      "weight": 3,
+      "effects": [
+        {
+          "type": "stockPct",
+          "resource": "grain",
+          "pct": 0.4
+        },
+        {
+          "type": "morale",
+          "amount": 6
+        }
+      ]
+    },
+    {
+      "id": "blight",
+      "text": "Blight in the fields of {settlement}.",
+      "weight": 2,
+      "effects": [
+        {
+          "type": "stockPct",
+          "resource": "grain",
+          "pct": -0.3
+        }
+      ]
+    },
+    {
+      "id": "plague",
+      "text": "Plague at {settlement}. The bells ring all night.",
+      "weight": 1,
+      "effects": [
+        {
+          "type": "population",
+          "pct": -0.1
+        },
+        {
+          "type": "morale",
+          "amount": -15
+        }
+      ]
+    },
+    {
+      "id": "dragon",
+      "text": "A dragon ate the sheep of {settlement}. And the shepherd. And the shed.",
+      "weight": 1,
+      "effects": [
+        {
+          "type": "stockPct",
+          "resource": "grain",
+          "pct": -0.2
+        },
+        {
+          "type": "morale",
+          "amount": -10
+        }
+      ]
+    },
+    {
+      "id": "festival",
+      "text": "Midsummer festival at {settlement}: the ale flows.",
+      "weight": 2,
+      "effects": [
+        {
+          "type": "stockPct",
+          "resource": "ale",
+          "pct": -0.3
+        },
+        {
+          "type": "morale",
+          "amount": 12
+        }
+      ]
+    },
+    {
+      "id": "vein",
+      "text": "{faction} struck a rich vein below {settlement}.",
+      "weight": 2,
+      "requires": [
+        "hold",
+        "dwarven"
+      ],
+      "effects": [
+        {
+          "type": "stock",
+          "resource": "iron",
+          "amount": 80
+        },
+        {
+          "type": "stock",
+          "resource": "gold",
+          "amount": 40
+        }
+      ]
+    },
+    {
+      "id": "miracle",
+      "text": "A miracle at {settlement}! Pilgrims arrive with full purses.",
+      "weight": 1,
+      "requires": [
+        "pious",
+        "abbey"
+      ],
+      "effects": [
+        {
+          "type": "stock",
+          "resource": "gold",
+          "amount": 60
+        },
+        {
+          "type": "population",
+          "pct": 0.05
+        }
+      ]
+    },
+    {
+      "id": "rising",
+      "text": "More dead claw their way out around {settlement}.",
+      "weight": 3,
+      "requires": [
+        "undead"
+      ],
+      "effects": [
+        {
+          "type": "population",
+          "pct": 0.06
+        }
+      ]
+    }
+  ],
+  "factionTemplates": [
+    {
+      "names": [
+        "House {noun}",
+        "The {adj} Crown"
+      ],
+      "adjectives": [
+        "Silver",
+        "Rose",
+        "Lion",
+        "Ashen",
+        "Golden"
+      ],
+      "nouns": [
+        "Varn",
+        "Aldric",
+        "Morrow",
+        "Thale",
+        "Brennick",
+        "Oakhart"
+      ],
+      "traits": [
+        [
+          "chivalrous"
+        ],
+        [
+          "chivalrous",
+          "pious"
+        ],
+        [
+          "greedy",
+          "warlike"
+        ],
+        [
+          "chivalrous",
+          "greedy"
+        ]
+      ],
+      "emblems": [
+        "emb_crown",
+        "emb_shield",
+        "emb_tower",
+        "emb_sword"
+      ],
+      "colors": [
+        "#2e5a9a",
+        "#9a2e2e",
+        "#c9a227",
+        "#5a2e7a"
+      ],
+      "settlementKinds": [
+        "castle",
+        "village",
+        "town"
+      ]
+    },
+    {
+      "names": [
+        "The {adj} {noun}"
+      ],
+      "adjectives": [
+        "Holy",
+        "White",
+        "Silent"
+      ],
+      "nouns": [
+        "Abbey",
+        "Order",
+        "Brotherhood"
+      ],
+      "traits": [
+        [
+          "pious"
+        ],
+        [
+          "pious",
+          "chivalrous"
+        ]
+      ],
+      "emblems": [
+        "emb_cross",
+        "emb_eye"
+      ],
+      "colors": [
+        "#e0d8c0",
+        "#7a6a4a"
+      ],
+      "settlementKinds": [
+        "abbey",
+        "village"
+      ]
+    },
+    {
+      "names": [
+        "{noun} Hold"
+      ],
+      "nouns": [
+        "Ironfoot",
+        "Deepforge",
+        "Grimbeard",
+        "Stonehelm"
+      ],
+      "traits": [
+        [
+          "dwarven"
+        ],
+        [
+          "dwarven",
+          "greedy"
+        ]
+      ],
+      "emblems": [
+        "emb_hammer",
+        "emb_gear"
+      ],
+      "colors": [
+        "#8a5a2a",
+        "#6a6a6a"
+      ],
+      "settlementKinds": [
+        "hold",
+        "village"
+      ]
+    },
+    {
+      "names": [
+        "The {adj} Wood"
+      ],
+      "adjectives": [
+        "Whispering",
+        "Silver",
+        "Elder"
+      ],
+      "traits": [
+        [
+          "elven"
+        ],
+        [
+          "elven",
+          "arcane"
+        ]
+      ],
+      "emblems": [
+        "emb_leaf",
+        "emb_star"
+      ],
+      "colors": [
+        "#3a7a4a",
+        "#8ab08a"
+      ],
+      "settlementKinds": [
+        "village",
+        "abbey"
+      ]
+    },
+    {
+      "names": [
+        "The {adj} {noun}"
+      ],
+      "adjectives": [
+        "Broken",
+        "Red",
+        "Black"
+      ],
+      "nouns": [
+        "Tusks",
+        "Fist",
+        "Horde",
+        "Skulls"
+      ],
+      "traits": [
+        [
+          "orcish",
+          "warlike"
+        ],
+        [
+          "orcish"
+        ]
+      ],
+      "emblems": [
+        "emb_skull",
+        "emb_flame",
+        "emb_wolf"
+      ],
+      "colors": [
+        "#4a6a2a",
+        "#7a2a1a"
+      ],
+      "settlementKinds": [
+        "warcamp"
+      ]
+    },
+    {
+      "names": [
+        "The Restless Dead",
+        "The Barrow King"
+      ],
+      "traits": [
+        [
+          "undead"
+        ]
+      ],
+      "emblems": [
+        "emb_skull"
+      ],
+      "colors": [
+        "#6a7a8a"
+      ],
+      "settlementKinds": [
+        "barrow"
+      ]
+    }
+  ],
+  "placeNames": [
+    "Ashford",
+    "Brindlemoor",
+    "Coldwater",
+    "Dunmere",
+    "Eastmarch",
+    "Fallowfield",
+    "Greywick",
+    "Harrowgate",
+    "Ivydale",
+    "Kingsbridge",
+    "Larkspur",
+    "Millbrook",
+    "Northwatch",
+    "Oakenshaw",
+    "Pinecrest",
+    "Queensmouth",
+    "Ravenhold",
+    "Stonebridge",
+    "Thornbury",
+    "Underhill",
+    "Valemont",
+    "Westwood",
+    "Wolfden",
+    "Yarrow",
+    "Amberglen",
+    "Blackfen",
+    "Crowsfoot",
+    "Dragonmere",
+    "Elmstead",
+    "Foxhollow",
+    "Goldcrest",
+    "Hollowmere",
+    "Ironvale",
+    "Larchmont"
+  ],
+  "rules": {
+    "wildernessLoss": 0.02,
+    "raidCooldownHours": 240,
+    "caravanRangeHours": 72,
+    "raidRangeHours": 60
+  }
+}

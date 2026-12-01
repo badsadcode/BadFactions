@@ -1,0 +1,634 @@
+{
+  "format": "badfactions-pack",
+  "version": 1,
+  "id": "modern",
+  "name": "Modern conflict",
+  "description": "Armies, militias, peacekeepers and contractors in a country the news forgot.",
+  "terms": {
+    "faction": "Faction",
+    "factions": "Factions",
+    "settlement": "Position",
+    "caravan": "Supply convoy",
+    "raid": "Assault",
+    "currency": "Dollars"
+  },
+  "currency": "dollars",
+  "resources": [
+    {
+      "id": "rations",
+      "name": "Rations",
+      "basePrice": 5,
+      "perCapitaDaily": 1,
+      "spoilDaily": 0.002,
+      "essential": true,
+      "tags": [
+        "food"
+      ]
+    },
+    {
+      "id": "water",
+      "name": "Water",
+      "basePrice": 2,
+      "perCapitaDaily": 1,
+      "essential": true,
+      "tags": [
+        "water"
+      ]
+    },
+    {
+      "id": "fuel",
+      "name": "Fuel",
+      "basePrice": 8,
+      "perCapitaDaily": 0.1,
+      "tags": [
+        "energy"
+      ]
+    },
+    {
+      "id": "ammo",
+      "name": "Ammunition",
+      "basePrice": 4,
+      "perCapitaDaily": 0.05,
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "id": "medical",
+      "name": "Medical supplies",
+      "basePrice": 20,
+      "perCapitaDaily": 0.01,
+      "tags": [
+        "medical"
+      ]
+    },
+    {
+      "id": "parts",
+      "name": "Spare parts",
+      "basePrice": 15,
+      "perCapitaDaily": 0.01,
+      "tags": [
+        "material"
+      ]
+    },
+    {
+      "id": "intel",
+      "name": "Intel",
+      "basePrice": 50,
+      "tags": [
+        "luxury"
+      ]
+    },
+    {
+      "id": "dollars",
+      "name": "Dollars",
+      "basePrice": 1,
+      "tags": [
+        "currency"
+      ]
+    }
+  ],
+  "traits": [
+    {
+      "id": "professional",
+      "name": "Professional army",
+      "description": "Doctrine, logistics and a lot of paperwork.",
+      "aggression": 0.1,
+      "expansion": 0.2,
+      "kinship": 10,
+      "opinions": {
+        "insurgent": -50,
+        "cartel": -40
+      },
+      "deedWeights": {
+        "murder": 1.5
+      }
+    },
+    {
+      "id": "insurgent",
+      "name": "Insurgents",
+      "description": "Know every alley, every goat path, every grudge.",
+      "aggression": 0.3,
+      "trade": -0.1,
+      "kinship": 5,
+      "opinions": {
+        "professional": -45,
+        "peacekeeper": -15
+      }
+    },
+    {
+      "id": "peacekeeper",
+      "name": "Peacekeepers",
+      "description": "Blue helmets, strict rules of engagement.",
+      "aggression": -0.35,
+      "trade": 0.2,
+      "opinions": {
+        "cartel": -20
+      },
+      "deedWeights": {
+        "charity": 2,
+        "murder": 2
+      }
+    },
+    {
+      "id": "cartel",
+      "name": "Cartel",
+      "description": "Business is business. Business is also guns.",
+      "trade": 0.4,
+      "aggression": 0.2,
+      "opinions": {
+        "professional": -30,
+        "corrupt": 25
+      },
+      "deedWeights": {
+        "theft": 1.8,
+        "trade": 1.5
+      }
+    },
+    {
+      "id": "corrupt",
+      "name": "Corrupt",
+      "description": "Everyone has a price, especially at checkpoints.",
+      "trade": 0.2,
+      "opinions": {
+        "cartel": 15,
+        "peacekeeper": -10
+      },
+      "deedWeights": {
+        "trade": 1.5
+      }
+    },
+    {
+      "id": "nationalist",
+      "name": "Nationalist",
+      "description": "This land is ours, and so is that one.",
+      "aggression": 0.2,
+      "expansion": 0.25,
+      "kinship": 15,
+      "opinions": {
+        "mercenary": -20,
+        "peacekeeper": -20
+      }
+    },
+    {
+      "id": "mercenary",
+      "name": "Contractors",
+      "description": "Excellent equipment, flexible morals, invoiced weekly.",
+      "trade": 0.3,
+      "aggression": 0.15,
+      "opinions": {
+        "nationalist": -10
+      }
+    },
+    {
+      "id": "civilian",
+      "name": "Civilians",
+      "description": "Just trying to get through the week.",
+      "aggression": -0.4,
+      "trade": 0.2,
+      "kinship": 15,
+      "opinions": {
+        "insurgent": -10,
+        "cartel": -20
+      },
+      "deedWeights": {
+        "charity": 2,
+        "murder": 2.5
+      }
+    }
+  ],
+  "settlementKinds": [
+    {
+      "id": "base",
+      "name": "Base",
+      "produces": {
+        "rations": 2.0,
+        "water": 2.6,
+        "ammo": 0.2,
+        "fuel": 0.15,
+        "intel": 0.01
+      },
+      "storagePerCapita": 120,
+      "defense": 2.5,
+      "housing": 600
+    },
+    {
+      "id": "outpost",
+      "name": "Outpost",
+      "produces": {
+        "rations": 1.6,
+        "water": 2.2,
+        "intel": 0.02,
+        "ammo": 0.1
+      },
+      "storagePerCapita": 60,
+      "defense": 2,
+      "housing": 60
+    },
+    {
+      "id": "town",
+      "name": "Town",
+      "produces": {
+        "rations": 3.2,
+        "water": 3.2,
+        "parts": 0.05,
+        "dollars": 0.6,
+        "fuel": 0.1
+      },
+      "storagePerCapita": 50,
+      "defense": 0.4,
+      "housing": 3000
+    },
+    {
+      "id": "compound",
+      "name": "Compound",
+      "produces": {
+        "dollars": 2.5,
+        "ammo": 0.15,
+        "rations": 2.2,
+        "water": 2.6
+      },
+      "storagePerCapita": 100,
+      "defense": 1.6,
+      "housing": 200
+    },
+    {
+      "id": "airfield",
+      "name": "Airfield",
+      "produces": {
+        "fuel": 0.9,
+        "rations": 2.6,
+        "medical": 0.06,
+        "parts": 0.1,
+        "water": 2.4
+      },
+      "storagePerCapita": 200,
+      "defense": 2,
+      "housing": 400
+    },
+    {
+      "id": "hideout",
+      "name": "Hideout",
+      "produces": {
+        "rations": 2.4,
+        "water": 2.6,
+        "ammo": 0.12,
+        "intel": 0.01
+      },
+      "storagePerCapita": 40,
+      "defense": 1.5,
+      "housing": 120
+    }
+  ],
+  "events": [
+    {
+      "id": "airdrop",
+      "text": "An airdrop lands near {settlement}.",
+      "weight": 2,
+      "effects": [
+        {
+          "type": "stock",
+          "resource": "rations",
+          "amount": 200
+        },
+        {
+          "type": "stock",
+          "resource": "medical",
+          "amount": 10
+        }
+      ]
+    },
+    {
+      "id": "ied",
+      "text": "An IED on the road outside {settlement}.",
+      "weight": 2,
+      "effects": [
+        {
+          "type": "population",
+          "pct": -0.02
+        },
+        {
+          "type": "morale",
+          "amount": -8
+        }
+      ]
+    },
+    {
+      "id": "drought",
+      "text": "The wells near {settlement} are running dry.",
+      "weight": 2,
+      "effects": [
+        {
+          "type": "stockPct",
+          "resource": "water",
+          "pct": -0.4
+        }
+      ]
+    },
+    {
+      "id": "defectors",
+      "text": "Defectors walk into {settlement} with their rifles.",
+      "weight": 1,
+      "effects": [
+        {
+          "type": "population",
+          "pct": 0.05
+        },
+        {
+          "type": "defense",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "id": "shipment",
+      "text": "{faction} received a shipment at {settlement}. Nobody asks what is in the crates.",
+      "weight": 2,
+      "requires": [
+        "cartel",
+        "mercenary",
+        "compound"
+      ],
+      "effects": [
+        {
+          "type": "stock",
+          "resource": "ammo",
+          "amount": 150
+        },
+        {
+          "type": "stock",
+          "resource": "dollars",
+          "amount": 300
+        }
+      ]
+    },
+    {
+      "id": "aid",
+      "text": "An aid convoy reached {settlement}.",
+      "weight": 2,
+      "requires": [
+        "peacekeeper",
+        "civilian",
+        "town"
+      ],
+      "effects": [
+        {
+          "type": "stock",
+          "resource": "rations",
+          "amount": 150
+        },
+        {
+          "type": "stock",
+          "resource": "medical",
+          "amount": 15
+        },
+        {
+          "type": "morale",
+          "amount": 6
+        }
+      ]
+    }
+  ],
+  "factionTemplates": [
+    {
+      "names": [
+        "{adj} {noun}"
+      ],
+      "adjectives": [
+        "3rd",
+        "11th",
+        "Northern",
+        "Federal",
+        "Joint"
+      ],
+      "nouns": [
+        "Brigade",
+        "Army Group",
+        "Task Force",
+        "Division"
+      ],
+      "traits": [
+        [
+          "professional"
+        ],
+        [
+          "professional",
+          "nationalist"
+        ],
+        [
+          "professional",
+          "corrupt"
+        ]
+      ],
+      "emblems": [
+        "emb_star",
+        "emb_eagle",
+        "emb_shield"
+      ],
+      "colors": [
+        "#5a6b3a",
+        "#3a4a5a"
+      ],
+      "settlementKinds": [
+        "base",
+        "outpost",
+        "airfield"
+      ]
+    },
+    {
+      "names": [
+        "{adj} {noun}"
+      ],
+      "adjectives": [
+        "People's",
+        "Free",
+        "Mountain",
+        "Martyrs'"
+      ],
+      "nouns": [
+        "Front",
+        "Movement",
+        "Militia",
+        "Brigades"
+      ],
+      "traits": [
+        [
+          "insurgent"
+        ],
+        [
+          "insurgent",
+          "nationalist"
+        ]
+      ],
+      "emblems": [
+        "emb_flame",
+        "emb_star",
+        "emb_wolf"
+      ],
+      "colors": [
+        "#8a6a3a",
+        "#2a2a2a",
+        "#7a2a2a"
+      ],
+      "settlementKinds": [
+        "hideout",
+        "outpost"
+      ]
+    },
+    {
+      "names": [
+        "{adj} Mission"
+      ],
+      "adjectives": [
+        "Stabilisation",
+        "Observer",
+        "Relief"
+      ],
+      "traits": [
+        [
+          "peacekeeper"
+        ]
+      ],
+      "emblems": [
+        "emb_leaf",
+        "emb_shield"
+      ],
+      "colors": [
+        "#4a8ac9"
+      ],
+      "settlementKinds": [
+        "base",
+        "outpost"
+      ]
+    },
+    {
+      "names": [
+        "{noun} Cartel",
+        "{noun} Family"
+      ],
+      "nouns": [
+        "Delgado",
+        "Vasquez",
+        "Kovač",
+        "Saleh"
+      ],
+      "traits": [
+        [
+          "cartel"
+        ],
+        [
+          "cartel",
+          "corrupt"
+        ]
+      ],
+      "emblems": [
+        "emb_eye",
+        "emb_skull",
+        "emb_crown"
+      ],
+      "colors": [
+        "#c9a227",
+        "#8a2a6a"
+      ],
+      "settlementKinds": [
+        "compound",
+        "hideout"
+      ]
+    },
+    {
+      "names": [
+        "{adj} Solutions",
+        "{adj} Group"
+      ],
+      "adjectives": [
+        "Blackwater",
+        "Sentinel",
+        "Aegis",
+        "Halcyon"
+      ],
+      "traits": [
+        [
+          "mercenary"
+        ],
+        [
+          "mercenary",
+          "corrupt"
+        ]
+      ],
+      "emblems": [
+        "emb_shield",
+        "emb_gear"
+      ],
+      "colors": [
+        "#3a3a3a",
+        "#6a6a6a"
+      ],
+      "settlementKinds": [
+        "compound",
+        "airfield"
+      ]
+    },
+    {
+      "names": [
+        "{noun} townsfolk"
+      ],
+      "nouns": [
+        "Valley",
+        "River",
+        "Highland",
+        "Border"
+      ],
+      "traits": [
+        [
+          "civilian"
+        ]
+      ],
+      "emblems": [
+        "emb_wheel",
+        "emb_leaf"
+      ],
+      "colors": [
+        "#a8a060"
+      ],
+      "settlementKinds": [
+        "town"
+      ]
+    }
+  ],
+  "placeNames": [
+    "Hill 204",
+    "Checkpoint Bravo",
+    "Old Refinery",
+    "Dam Road",
+    "River Crossing",
+    "Bazaar Town",
+    "Sawmill",
+    "Cement Factory",
+    "Ridge Line",
+    "Oil Field",
+    "Border Post",
+    "Radio Tower",
+    "Tea House",
+    "Bus Depot",
+    "Grain Elevator",
+    "Mosque Square",
+    "Hospital Compound",
+    "Airstrip",
+    "Mine Entrance",
+    "Pipeline Station",
+    "Village Kaya",
+    "Village Dorn",
+    "Village Selt",
+    "Market Junction",
+    "Fuel Depot",
+    "Prison Camp",
+    "Stadium",
+    "University",
+    "Port Gate",
+    "Old Fort"
+  ],
+  "rules": {
+    "raidRangeHours": 20,
+    "caravanRangeHours": 30
+  }
+}
