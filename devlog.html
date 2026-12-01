@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>POPIÓŁ Devlog</title>
+  <meta name="description" content="Notes from the ruins: how POPIÓŁ and BadFactions were built, told without the technical mumbo-jumbo.">
+  <link rel="icon" href="assets/icons/emb_flame.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Caveat:wght@500;700&family=Barlow+Condensed:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ash: #15130f; --ink: #2a241a; --paper: #e9dfc6; --paper2: #ddd0b0; --tape: rgba(236, 226, 190, .72);
+      --rust: #a4482a; --muted: #6f6450; --light: #e6dcc4; --amber: #e8c060;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; overflow-x: hidden; }
+    body {
+      background: var(--ash) url('assets/ui/noise.png'); color: var(--light);
+      font: 19px/1.55 'Barlow Condensed', 'Arial Narrow', sans-serif; overflow-x: hidden;
+    }
+    img { max-width: 100%; }
+    a { color: var(--amber); }
+    .hero { text-align: center; padding: 48px 16px 24px; position: relative; }
+    .hero img.logo { width: min(760px, 92vw); image-rendering: pixelated; filter: drop-shadow(0 6px 14px #000); }
+    .hero h1 { font: 34px 'Special Elite', monospace; margin: 8px 0 4px; letter-spacing: .04em; }
+    .hero p { color: #a89c80; margin: 0 auto; max-width: 620px; }
+    .hero nav { margin-top: 18px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .hero nav a { font: 600 16px 'Barlow Condensed'; text-transform: uppercase; letter-spacing: .06em; text-decoration: none; color: var(--light);
+      border: 8px solid transparent; border-image: url('assets/ui/button.png') 8 fill / 8px stretch; padding: 4px 14px; }
+    .hero nav a:hover { border-image-source: url('assets/ui/button_hover.png'); color: #fff; }
+
+    main { max-width: 900px; margin: 0 auto; padding: 0 16px 80px; }
+    .entry {
+      position: relative; margin: 48px 0; padding: 44px 40px 36px; color: var(--ink);
+      background: linear-gradient(180deg, transparent 0 46px, rgba(140,120,80,.14) 46px 47px) 0 0 / 100% 32px, linear-gradient(170deg, var(--paper), var(--paper2));
+      box-shadow: 0 16px 40px rgba(0,0,0,.6), inset 0 0 60px rgba(120,90,40,.25);
+      transform: rotate(-.4deg); font-family: 'Special Elite', monospace; font-size: 17px; line-height: 1.7;
+    }
+    .entry:nth-child(even) { transform: rotate(.5deg); }
+    .entry::before, .entry::after { content: ''; position: absolute; top: -14px; width: 130px; height: 34px; background: var(--tape); box-shadow: 0 2px 4px rgba(0,0,0,.2); }
+    .entry::before { left: 40px; transform: rotate(-4deg); }
+    .entry::after { right: 40px; transform: rotate(5deg); }
+    .entry a { color: var(--rust); font-weight: bold; }
+    .entry h2 { font: 700 40px/1.1 'Caveat', cursive; color: var(--rust); margin: 0 0 4px; }
+    .entry .date { color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+    .entry h3 { font: 700 28px 'Caveat', cursive; color: var(--ink); margin: 28px 0 4px; }
+    .entry p { margin: 0 0 14px; }
+    .entry .note { font: 600 24px/1.25 'Caveat', cursive; color: #2a4a7a; transform: rotate(-1.5deg); margin: 18px 0 18px 24px; }
+    .stamp {
+      position: absolute; top: 34px; right: 30px; transform: rotate(12deg); border: 4px double var(--rust); color: var(--rust);
+      padding: 4px 12px; font: 22px 'Special Elite'; letter-spacing: .1em; opacity: .75; mix-blend-mode: multiply;
+    }
+    figure.photo {
+      background: #f4f0e6; padding: 10px 10px 38px; margin: 22px auto; width: min(100%, 640px); box-shadow: 0 10px 24px rgba(0,0,0,.45);
+      transform: rotate(1.2deg); position: relative;
+    }
+    figure.photo.left { transform: rotate(-1.6deg); }
+    figure.photo img { display: block; width: 100%; filter: sepia(.15) contrast(1.05); }
+    figure.photo figcaption { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font: 700 22px 'Caveat', cursive; color: #333; }
+    figure.photo::before { content: ''; position: absolute; top: -12px; left: 50%; width: 90px; height: 26px; margin-left: -45px; background: var(--tape); transform: rotate(-3deg); }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .pair figure.photo { width: 100%; }
+    .rip { text-align: center; border: 2px dashed var(--muted); padding: 12px; margin: 20px 0; }
+    .rip b { font: 700 30px 'Caveat', cursive; color: var(--rust); display: block; }
+    ul.list { padding-left: 1.2em; }
+    ul.list li { margin: 4px 0; }
+    .cast { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin: 10px 0; }
+    .cast div { border-left: 5px solid; padding: 4px 10px; background: rgba(255,255,255,.25); font-size: 15px; line-height: 1.45; }
+    .cast b { font-size: 16px; }
+    footer { text-align: center; color: #6e6656; padding: 0 16px 40px; font-size: 15px; }
+    @media (max-width: 640px) {
+      .entry, .entry:nth-child(even) { padding: 36px 18px 28px; font-size: 16px; transform: none; }
+      .entry::before, .entry::after { width: 80px; }
+      .pair { grid-template-columns: 1fr; }
+      .stamp { position: static; display: inline-block; margin-bottom: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <img class="logo" src="assets/ui/title.png" alt="POPIÓŁ: Warszawa po końcu">
+    <h1>Notes from the ruins</h1>
+    <p>The development diary of POPIÓŁ, a survival game set in Warsaw after the end of the world, and of BadFactions, the machine that makes its city feel alive. No jargon. Some swearing at rats.</p>
+    <nav><a href="index.html">Play</a><a href="lab.html">Faction Lab</a><a href="https://github.com/badsadcode/BadFactions">Source</a></nav>
+  </header>
+
+  <main>
+    <!-- New entries go on top. Copy an <article class="entry"> block. -->
+    <article class="entry">
+      <div class="stamp">DAY ONE</div>
+      <h2>Entry #1: The city wakes up</h2>
+      <div class="date">1 December 2026 · weather: ash, light drizzle · morale: suspiciously high</div>
+
+      <p>It started, as these things do at Bad Ideas Works, with Tom saying "I have an idea." The idea: a survival game in a ruined Warsaw. Walk across the real city, scavenge, craft, get into fights, make friends, make enemies. Oh, and could the clever bit underneath, the part that runs all the clans and communities, be reusable for completely different games? Medieval kingdoms. Modern armies. Whatever anyone dreams up next.</p>
+      <p>Sage said "sure." Sage says "sure" a lot. This is how we end up here.</p>
+
+      <figure class="photo"><img src="devlog/title.webp" alt="The POPIÓŁ title screen"><figcaption>"Popiół" means ash. It felt appropriate.</figcaption></figure>
+
+      <h3>A city that doesn't need you</h3>
+      <p>The heart of the thing is called <b>BadFactions</b>. It's a little world that keeps running whether you're there or not. Every settlement grows food (or doesn't), gets hungry, sends traders to its neighbours, holds grudges, makes friends, and occasionally decides the folks across the river have too many tins of beans.</p>
+      <p>The first time we let it run for a whole year, five of the six survivor clans starved to death and the zombies threw a party. On closer inspection, the settlements were sitting on piles of ammunition and simply waiting to die, very politely. We taught them to go out and forage when the pantry was empty. Turns out that's what people do. Who knew.</p>
+      <p class="note">Lesson #1: if your simulated people all die in a week, check whether you forgot to let them look for food.</p>
+      <p>The second year, the zombies ate the entire city. We had a word with the zombies. They are now "less ambitious."</p>
+
+      <figure class="photo left"><img src="devlog/lab.webp" alt="The Faction Lab"><figcaption>The Faction Lab: watch a world argue with itself.</figcaption></figure>
+      <p>You can watch this happening in the <a href="lab.html">Faction Lab</a>. Pick a theme (post-apocalypse, fantasy kingdoms or modern conflict), press play, and read the news. In the fantasy world, a dragon ate a village's sheep, "and the shepherd, and the shed." The dwarves, meanwhile, ended the year richer than everyone. Dwarves always do.</p>
+
+      <h3>Real Warsaw, minus the pierogi</h3>
+      <p>The map is the actual city: all eighteen districts, traced from OpenStreetMap, the free map of the world made by volunteers. Mokotów is where Mokotów is. The Palace of Culture is where it always was, it's just that now something lives in the basement.</p>
+      <p>Getting the river was a small adventure. We asked the map service for "Wisła" and it proudly handed us... <b>Kino Wisła</b>, a cinema on Żoliborz. A lovely cinema. Not very wet. In the end we realised that inside Warsaw the river <i>is</i> the border between the left-bank and right-bank districts, so we drew it from those borders. It came out perfectly.</p>
+
+      <figure class="photo"><img src="devlog/map.webp" alt="The map of Warsaw with fog of war"><figcaption>Day 1. Everything you haven't seen is fog.</figcaption></figure>
+      <p>You can only cross the Vistula on bridges, so the seven bridges matter. Tolls, ambushes, the works. Click anywhere and your survivor starts walking, and the clock ticks as you go. Hunger, thirst and tiredness tick too.</p>
+
+      <h3>Meet the neighbours</h3>
+      <p>Nine factions share the ruins. Every one of them remembers what you did, and so do their friends and their enemies. Shoot a Wild Dog and the Allotment Union might bake you a cake. Rob the Bazaar and everybody who trades with them will hear about it by Tuesday.</p>
+      <div class="cast">
+        <div style="border-color:#7a8b4a"><b>Citadel Guard</b><br>Ex-soldiers in the old Tsarist fortress. Curfews, shouting, surprisingly decent soup.</div>
+        <div style="border-color:#c9a227"><b>Bazaar Brotherhood</b><br>The Praga market never closed. Not for communism, not for the apocalypse.</div>
+        <div style="border-color:#3e7a9a"><b>Brotherhood of the Filters</b><br>Engineers guarding the 1886 waterworks. Clean water is power.</div>
+        <div style="border-color:#5f8a3a"><b>Allotment Union</b><br>Pensioners with garden plots. The only people who knew how to grow anything.</div>
+        <div style="border-color:#a8a0c8"><b>Order of the Mermaid</b><br>Waiting for the Mermaid of Warsaw to rise from the river. Preparing her welcome. It involves swords.</div>
+        <div style="border-color:#8a2a2a"><b>Wild Dogs</b><br>Gangs of Bródno. They want your boots. And everything else.</div>
+        <div style="border-color:#5a6b7a"><b>Okęcie Crew</b><br>Airport mechanics sitting on the last fuel in town. Planning to fly. Somewhere.</div>
+        <div style="border-color:#b07a3a"><b>Ursynów Republic</b><br>Block committees. Every decision takes a week of meetings.</div>
+        <div style="border-color:#4a7a3a"><b>The Infected</b><br>Not really a faction. More of a weather system with teeth.</div>
+      </div>
+
+      <div class="pair">
+        <figure class="photo left"><img src="devlog/citadel.webp" alt="The Citadel settlement panel"><figcaption>They need fuel. They're not lying.</figcaption></figure>
+        <figure class="photo"><img src="devlog/factions.webp" alt="Who stands where"><figcaption>Who hates whom, at a glance.</figcaption></figure>
+      </div>
+      <p>The jobs on offer are honest. When the Citadel asks you to bring fuel, it's because its stores really are running dry. When someone offers a bounty on Wild Dogs, it's because they really are at war. Prices work the same way: a camp that's starving pays a fortune for tins and sells you water for pennies.</p>
+
+      <h3>When things get personal</h3>
+      <p>Walk into the wrong street and the game slows right down into a turn-based fight on a little 3D chunk of ruined city. Hide behind wrecked cars and sandbags, flank people, set up an ambush and wait for someone to walk into it. The infected don't shoot. They don't need to.</p>
+      <div class="pair">
+        <figure class="photo left"><img src="devlog/encounter.webp" alt="Encounter with the Wild Dogs"><figcaption>"Nice boots."</figcaption></figure>
+        <figure class="photo"><img src="devlog/battle.webp" alt="Turn-based battle in the ruins"><figcaption>Brick tenements and grey concrete blocks.</figcaption></figure>
+      </div>
+
+      <div class="rip">
+        <b>In memory of Kasia "Two-Shots"</b>
+        Hired at the Citadel during testing. Fell in round four because the person testing kept pressing "End turn" to see what would happen. What happened was Kasia died. She is survived by her rifle, which the Wild Dogs now own. We are very sorry, Kasia.
+        <figure class="photo" style="margin-top:18px"><img src="devlog/kasia.webp" alt="Kasia's empty portrait in the squad list"><figcaption>Round 4. The grey portrait, top left.</figcaption></figure>
+      </div>
+
+      <h3>Things we drew ourselves</h3>
+      <p>Every icon in the game (tins, vodka, gas masks, a slightly too pink rat) and the chunky stencil title were drawn by a small program, pixel by pixel. Faces too: every survivor, mercenary and bandit gets a little portrait made up on the spot. Dogs get dog faces. We checked.</p>
+      <p class="note">The title was briefly spelled "POPIÓł" with a tiny lowercase ł. It has been disciplined.</p>
+
+      <h3>What's next</h3>
+      <ul class="list">
+        <li>Real Warsaw buildings in the fights, using our building generator BadBuilding: proper pre-war tenements and grey slab blocks.</li>
+        <li>Proper people instead of little box-folk, from BadCharacters.</li>
+        <li>Leaving the city. Mazowsze is big, and the villages have opinions too.</li>
+        <li>Dead Recon and other games plugging into the same faction machine.</li>
+        <li>Balancing. Currently the zombies are "less ambitious". We'll see how long that lasts.</li>
+      </ul>
+      <p>Noor hasn't seen any of this yet. We are bracing for feature requests.</p>
+      <p style="text-align:right">— Sage, for Bad Ideas Works</p>
+    </article>
+  </main>
+
+  <footer>
+    Bad Ideas Works · <i>Where bad ideas receive suspiciously serious engineering.</i><br>
+    Map data © OpenStreetMap contributors (ODbL).
+  </footer>
+</body>
+</html>

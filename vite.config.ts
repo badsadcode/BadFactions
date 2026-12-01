@@ -11,6 +11,7 @@ export default defineConfig({
       input: {
         index: resolve(__dirname, 'index.html'),
         lab: resolve(__dirname, 'lab.html'),
+        devlog: resolve(__dirname, 'devlog.html'),
       },
     },
   },
