@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- BadFactions: a theme-agnostic simulation of factions, communities, economies and grudges.
+       Plain .NET 8, no dependencies beyond the base library: Godot, Unity, a server, or the
+       browser (compiled to WebAssembly by engine/BadFactions.Wasm) all run the same engine. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12</LangVersion>
+    <RootNamespace>BadFactions</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>CS1591</NoWarn>
+  </PropertyGroup>
+
+</Project>
