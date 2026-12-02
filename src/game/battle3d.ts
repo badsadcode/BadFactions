@@ -1,13 +1,15 @@
 /**
- * The 3D encounter view (three.js). Shows a tactics `Battle` and turns clicks into commands.
- * The rules live in src/tactics; this file only draws and animates what they log.
+ * The 3D fight view (three.js). Shows a real-time `Skirmish` and turns clicks into squad orders,
+ * Kenshi style. The rules live in src/tactics; this file only draws what happens and sends orders.
  *
- * Controls: click a squad member to select, click a tile to move, click an enemy to shoot.
- * Q/E rotate, mouse wheel zooms, WASD or right-drag pans. Space ends the turn.
+ * Controls: click (or drag a box around) your people to select them, click the ground to send them
+ * there, click an enemy to go after it. Right-click also gives orders. Space pauses (orders still
+ * work while paused), 1/2/3 set the speed. Q/E rotate, wheel zooms, WASD or right-drag pans.
+ * Phones: tap your people to select, tap anywhere to send them, one finger pans, two zoom.
  */
 import * as THREE from 'three';
-import { Battle, type BattleLog, type Unit } from '../tactics/rules';
-import { runEnemyTurn } from '../tactics/ai';
+import type { Unit } from '../tactics/rules';
+import type { Skirmish, FightEvent, Fighter } from '../tactics/realtime';
 import { portrait } from './portrait';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { badBuilding, type BuildingRequest } from './badbuilding';
@@ -30,6 +32,7 @@ const GROUND: Record<string, [number, number, number]> = {
   cem: [58, 64, 50], allot: [64, 76, 44], field: [72, 72, 46], ind: [70, 66, 60], water: [36, 56, 62], bld: [58, 53, 48], ruin: [74, 66, 56], breach: [80, 70, 56],
 };
 const COLORS = { ground: 0x3a362e, wall: 0x7a7468, low: 0x6a5a3a, player: 0xd8b050, enemy: 0xa03a2a };
+const SPEEDS = [1, 2, 3];
 
 export class BattleView {
   private renderer: THREE.WebGLRenderer;
@@ -47,23 +50,25 @@ export class BattleView {
   /** the plain extruded shell standing in for each real building until BadBuilding has made it */
   private shells = new Map<number, { root: THREE.Object3D; mats: THREE.MeshStandardMaterial[] }>();
   private hpBars = new Map<string, { sprite: THREE.Sprite; canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; last: string }>();
-  private selected?: Unit;
-  private hoverTile?: [number, number];
-  private queue: BattleLog[] = [];
-  private playing = false;
-  private busy = false;
+  /** ids of the people you are giving orders to */
+  private selected = new Set<string>();
+  private hoverPoint?: [number, number];
+  private hoverUnit?: Fighter;
+  private paused = false;
+  private speedIx = 0;
   private camYaw = Math.PI * 0.25;
   private camDist = 15;
   private camTarget = new THREE.Vector3();
   private keys = new Set<string>();
   private raf = 0;
   private ended = false;
-  private ammoUsed = 0;
-  private killed = 0;
-  private fled = false;
   private last = performance.now();
+  private log: FightEvent[] = [];
+  private hudTimer = 0;
+  private markTimer = 0;
+  private boxEl?: HTMLElement;
 
-  constructor(container: HTMLElement, private battle: Battle, private opts: BattleViewOptions) {
+  constructor(container: HTMLElement, private battle: Skirmish, private opts: BattleViewOptions) {
     this.root = document.createElement('div');
     this.root.className = 'battle';
     container.appendChild(this.root);
@@ -81,13 +86,14 @@ export class BattleView {
     const squad = battle.alive('player');
     this.camTarget.set(squad.reduce((a, u) => a + u.x, 0) / Math.max(1, squad.length) + 4, 0, battle.map.h / 2);
     this.buildScene();
-    battle.onLog = (e) => { this.queue.push(e); };
-    this.selected = battle.alive('player')[0];
-    this.renderHud();
-    this.drawMarkers();
+    battle.onEvent = (e) => this.onEvent(e);
+    for (const u of squad) this.selected.add(u.id);
+    this.buildHud();
     this.bind();
+    // a breath before it starts: see where everyone is, give the first orders
+    this.paused = true;
+    this.toast(`${opts.title} · paused: give orders, then Space (or ▶)`);
     this.loop();
-    this.toast(opts.title);
     void this.upgradeBuildings();
   }
 
@@ -235,13 +241,7 @@ export class BattleView {
       m.position.set(x + 0.5, 0.65, y + 0.5); m.castShadow = true; s.add(m);
     }
 
-    for (const u of this.battle.units) {
-      const o = this.makeUnit(u);
-      o.position.set(u.x + 0.5, 0, u.y + 0.5);
-      o.rotation.y = u.team === 'player' ? Math.PI / 2 : -Math.PI / 2;
-      this.unitObj.set(u.id, o);
-      s.add(o);
-    }
+    for (const u of this.battle.units) this.addUnit(u);
     s.add(this.markers, this.fx);
   }
 
@@ -308,6 +308,10 @@ export class BattleView {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.44, 24), new THREE.MeshBasicMaterial({ color: u.team === 'player' ? COLORS.player : COLORS.enemy, transparent: true, opacity: 0.8 }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; ring.name = 'ring';
     grp.add(ring);
+    // selection: a brighter, wider ring, only on your people you're commanding
+    const sel = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.56, 24), new THREE.MeshBasicMaterial({ color: 0xffe080, transparent: true, opacity: 0.95, depthWrite: false }));
+    sel.rotation.x = -Math.PI / 2; sel.position.y = 0.03; sel.name = 'sel'; sel.visible = false;
+    grp.add(sel);
     // hp bar
     const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 12;
     const tex = new THREE.CanvasTexture(canvas);
@@ -318,10 +322,21 @@ export class BattleView {
     return grp;
   }
 
-  private updateHpBar(u: Unit) {
+  private addUnit(u: Fighter) {
+    const o = this.makeUnit(u);
+    o.position.set(u.x, 0, u.y);
+    o.rotation.y = -u.facing;
+    o.userData.uid = u.id;
+    this.unitObj.set(u.id, o);
+    this.scene.add(o);
+    return o;
+  }
+
+  private updateHpBar(u: Fighter) {
     const b = this.hpBars.get(u.id);
     if (!b) return;
-    const key = `${u.hp}/${u.maxHp}/${u.ap}/${u.overwatch}`;
+    const busy = u.state === 'reloading' ? 1 - u.busy / (u.weapon.reload ?? 2.5) : u.state === 'healing' ? 1 - u.busy / 3 : -1;
+    const key = `${u.hp}/${u.maxHp}/${busy < 0 ? '' : Math.round(busy * 10)}`;
     if (key === b.last) return;
     b.last = key;
     const g = b.canvas.getContext('2d')!;
@@ -332,7 +347,8 @@ export class BattleView {
       g.fillStyle = i < u.hp ? (u.team === 'player' ? '#d8b050' : '#c8402a') : '#3a3a3a';
       g.fillRect(2 + i * (60 / segs), 2, 60 / segs - 1, 8);
     }
-    if (u.overwatch) { g.fillStyle = '#5ac8ff'; g.fillRect(0, 0, 64, 2); }
+    // reloading / patching up: a blue progress line along the top
+    if (busy >= 0) { g.fillStyle = '#5ac8ff'; g.fillRect(0, 0, 64 * busy, 2); }
     b.tex.needsUpdate = true;
     b.sprite.visible = u.hp > 0;
   }
@@ -340,9 +356,16 @@ export class BattleView {
   // ───────────────────────────────────────────── input
 
   private onKey = (e: KeyboardEvent) => {
-    this.keys.add(e.key.toLowerCase());
-    if (e.key === ' ') { e.preventDefault(); this.endTurn(); }
-    if (e.key === 'Tab') { e.preventDefault(); this.cycle(); }
+    if (this.ended) return;
+    const k = e.key.toLowerCase();
+    this.keys.add(k);
+    if (e.key === ' ') { e.preventDefault(); this.togglePause(); }
+    else if (e.key === 'Tab') { e.preventDefault(); this.cycle(); }
+    else if (k === 'a' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.selectAll(); }
+    else if (k === '1' || k === '2' || k === '3') { this.speedIx = Number(k) - 1; this.updateHud(true); }
+    else if (k === 'r') this.command('reload');
+    else if (k === 'h') this.command('heal');
+    else if (k === 'x') this.command('stop');
   };
   private onKeyUp = (e: KeyboardEvent) => { this.keys.delete(e.key.toLowerCase()); };
   private onResize = () => this.resize();
@@ -354,16 +377,16 @@ export class BattleView {
     window.addEventListener('resize', this.onResize);
     el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
-    // mouse: left click acts, right-drag pans. touch: one finger pans, two pinch-zoom, a tap previews,
-    // a second tap on the same tile confirms (no hover on phones, so you see the odds before you shoot)
+    // mouse: left click selects / orders, left-drag draws a selection box, right click orders,
+    // right-drag pans. touch: a tap selects your people or sends them, one finger pans, two pinch-zoom.
     const pts = new Map<number, [number, number]>();
-    let drag: { x: number; y: number; moved: boolean; button: number } | undefined;
+    let drag: { x0: number; y0: number; x: number; y: number; moved: boolean; button: number; touch: boolean; shift: boolean } | undefined;
     let pinch: { d: number; dist: number } | undefined;
-    const ndc = (e: PointerEvent): [number, number] => { const r = el.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1]; };
+    const ndc = (cx: number, cy: number): [number, number] => { const r = el.getBoundingClientRect(); return [((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1]; };
     el.addEventListener('pointerdown', (e) => {
       el.setPointerCapture(e.pointerId);
       pts.set(e.pointerId, [e.clientX, e.clientY]);
-      if (pts.size === 1) drag = { x: e.clientX, y: e.clientY, moved: false, button: e.button };
+      if (pts.size === 1) drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, button: e.button, touch: e.pointerType === 'touch', shift: e.shiftKey };
       if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: this.camDist }; if (drag) drag.moved = true; }
     });
     el.addEventListener('pointermove', (e) => {
@@ -373,46 +396,65 @@ export class BattleView {
         this.camDist = Math.max(5, Math.min(32, pinch.dist * pinch.d / Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]))));
         return;
       }
-      const panning = drag && (drag.button === 2 || e.pointerType === 'touch');
-      if (drag && panning) {
+      if (drag) {
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-        if (drag.moved || Math.hypot(dx, dy) > 10) {
-          drag.moved = true;
-          this.pan(-dx * 0.03, -dy * 0.03);
+        if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 10) drag.moved = true;
+        if (drag.moved) {
+          if (drag.button === 2 || drag.touch) { this.pan(-dx * 0.03, -dy * 0.03); }
+          else this.drawBox(drag.x0, drag.y0, e.clientX, e.clientY);
           drag.x = e.clientX; drag.y = e.clientY;
         }
       }
-      if (e.pointerType !== 'touch') this.pick(...ndc(e));
+      if (e.pointerType !== 'touch') this.pick(...ndc(e.clientX, e.clientY));
     });
     const up = (e: PointerEvent) => {
       pts.delete(e.pointerId);
       if (pts.size < 2) pinch = undefined;
       if (pts.size > 0) return;
       const d = drag; drag = undefined;
-      if (!d || d.moved || e.type !== 'pointerup' || d.button === 2) return;
-      if (e.pointerType === 'touch') {
-        const before = this.hoverTile ? [...this.hoverTile] : undefined;
-        this.pick(...ndc(e));
-        const same = before && this.hoverTile && before[0] === this.hoverTile[0] && before[1] === this.hoverTile[1];
-        const t = this.hoverTile ? this.battle.unitAt(this.hoverTile[0], this.hoverTile[1]) : undefined;
-        // selecting your own people needs no confirmation; moves and shots do
-        if (same || t?.team === 'player') this.click();
-        else this.toast(t ? 'Tap again to attack' : 'Tap again to move here');
+      if (!d || e.type !== 'pointerup' || this.ended) { this.drawBox(); return; }
+      if (d.moved) {
+        // finished a selection box (left mouse only)
+        if (!d.touch && d.button === 0) this.boxSelect(d.x0, d.y0, e.clientX, e.clientY, d.shift || e.shiftKey);
+        this.drawBox();
         return;
       }
-      this.click();
+      this.pick(...ndc(e.clientX, e.clientY));
+      if (d.button === 2) { this.order(); return; }
+      this.click(e.shiftKey);
     };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
     this.resize();
   }
 
+  private drawBox(x0?: number, y0?: number, x1?: number, y1?: number) {
+    if (x0 === undefined) { this.boxEl?.remove(); this.boxEl = undefined; return; }
+    if (!this.boxEl) { this.boxEl = document.createElement('div'); this.boxEl.className = 'battle-box'; this.root.appendChild(this.boxEl); }
+    const r = this.root.getBoundingClientRect();
+    Object.assign(this.boxEl.style, { left: `${Math.min(x0, x1!) - r.left}px`, top: `${Math.min(y0!, y1!) - r.top}px`, width: `${Math.abs(x1! - x0)}px`, height: `${Math.abs(y1! - y0!)}px` });
+  }
+
+  private boxSelect(x0: number, y0: number, x1: number, y1: number, add: boolean) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const v = new THREE.Vector3();
+    const inside = this.battle.alive('player').filter((u) => {
+      v.set(u.x, 0.5, u.y).project(this.camera);
+      const sx = r.left + ((v.x + 1) / 2) * r.width, sy = r.top + ((1 - v.y) / 2) * r.height;
+      return sx >= Math.min(x0, x1) && sx <= Math.max(x0, x1) && sy >= Math.min(y0, y1) && sy <= Math.max(y0, y1);
+    });
+    if (!inside.length) return;
+    if (!add) this.selected.clear();
+    for (const u of inside) this.selected.add(u.id);
+    this.updateHud(true);
+  }
+
   /** buildings between the camera and your people (or the point you're looking at) go see-through */
   private fadeOccluders() {
     if (!this.buildings.length) return;
     const hide = new Set<THREE.Object3D>();
-    const targets = [this.camTarget.clone().setY(0.5), ...this.battle.alive('player').map((u) => new THREE.Vector3(u.x + 0.5, 0.6, u.y + 0.5))];
-    if (this.hoverTile) targets.push(new THREE.Vector3(this.hoverTile[0] + 0.5, 0.5, this.hoverTile[1] + 0.5));
+    const targets = [this.camTarget.clone().setY(0.5), ...this.battle.alive('player').map((u) => new THREE.Vector3(u.x, 0.6, u.y))];
+    if (this.hoverPoint) targets.push(new THREE.Vector3(this.hoverPoint[0], 0.5, this.hoverPoint[1]));
     for (const t of targets) {
       const dir = t.clone().sub(this.camera.position);
       const dist = dir.length();
@@ -501,93 +543,133 @@ export class BattleView {
     this.camera.updateProjectionMatrix();
   }
 
+  /** what's under the pointer: one of the fighters (their body or the ground at their feet) and the ground point */
   private pick(nx: number, ny: number) {
     this.raycaster.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
     const hit = this.raycaster.intersectObject(this.ground)[0];
-    const t: [number, number] | undefined = hit ? [Math.floor(hit.point.x), Math.floor(hit.point.z)] : undefined;
-    if (t?.[0] !== this.hoverTile?.[0] || t?.[1] !== this.hoverTile?.[1]) { this.hoverTile = t; this.drawMarkers(); }
+    this.hoverPoint = hit ? [hit.point.x, hit.point.z] : undefined;
+    let found: Fighter | undefined;
+    const bodies = [...this.unitObj.values()].filter((o) => o.visible);
+    for (const h of this.raycaster.intersectObjects(bodies, true)) {
+      let o: THREE.Object3D | null = h.object;
+      while (o && !o.userData.uid) o = o.parent;
+      const u = o ? this.battle.unit(o.userData.uid) : undefined;
+      if (u && u.state !== 'dead' && u.state !== 'fled' && h.object.name !== 'sel') { found = u; break; }
+    }
+    if (!found && this.hoverPoint) {
+      // little people are hard to hit with a finger: anyone standing close to the spot counts
+      let bd = 0.8;
+      for (const u of this.battle.alive()) { const d = Math.hypot(u.x - this.hoverPoint[0], u.y - this.hoverPoint[1]); if (d < bd) { bd = d; found = u; } }
+    }
+    this.hoverUnit = found;
   }
 
-  private click() {
-    if (this.busy || this.battle.turn !== 'player' || this.ended || !this.hoverTile) return;
-    const [x, y] = this.hoverTile;
-    const u = this.battle.unitAt(x, y);
-    if (u?.team === 'player') { this.selected = u; this.drawMarkers(); this.renderHud(); return; }
-    const me = this.selected;
-    if (!me || me.hp <= 0) return;
-    if (u && u.team === 'enemy') {
-      if (this.battle.shoot(me, u)) { if (!me.weapon.melee && me.id === 'player') this.ammoUsed++; void this.afterAction(); }
-      else this.toast(me.weapon.melee ? 'Too far: get next to them first.' : me.ammo <= 0 ? 'Out of ammo: reload.' : 'No line of sight.');
+  /** a plain click: pick your own people, or tell the chosen ones what to do */
+  private click(shift = false) {
+    const u = this.hoverUnit;
+    if (u?.team === 'player') {
+      if (shift) { if (this.selected.has(u.id)) this.selected.delete(u.id); else this.selected.add(u.id); }
+      else { this.selected.clear(); this.selected.add(u.id); }
+      this.updateHud(true);
       return;
     }
-    if (this.battle.move(me, x, y)) void this.afterAction();
+    this.order();
+  }
+
+  private chosen() { return [...this.selected].filter((id) => { const u = this.battle.unit(id); return u && u.state !== 'dead' && u.state !== 'fled'; }); }
+
+  /** send the selected people: at an enemy to fight it, anywhere else to walk there */
+  private order() {
+    if (this.ended) return;
+    const ids = this.chosen();
+    if (!ids.length) { this.toast('Pick someone first: click one of your people (or All).'); return; }
+    const t = this.hoverUnit;
+    if (t && t.team !== 'player') {
+      this.battle.attack(ids, t.id);
+      this.ping(t.x, t.y, 0xff6040);
+      return;
+    }
+    if (!this.hoverPoint) return;
+    const [x, y] = this.hoverPoint;
+    if (!this.battle.field.passable(Math.floor(x), Math.floor(y))) { this.toast("Can't go there."); return; }
+    this.battle.move(ids, x, y);
+    this.ping(Math.floor(x) + 0.5, Math.floor(y) + 0.5, 0xffe080);
+  }
+
+  /** a ring that flashes where an order was given */
+  private ping(x: number, z: number, color: number) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.32, 24), new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.05, z);
+    this.fx.add(m);
+    void this.tween(500, (t) => { m.scale.setScalar(1 + t * 1.5); m.material.opacity = 1 - t; }).then(() => { this.fx.remove(m); m.geometry.dispose(); });
+  }
+
+  private command(a: string) {
+    if (this.ended) return;
+    const ids = this.chosen();
+    if (a === 'pause') return this.togglePause();
+    if (a === 'speed') { this.speedIx = (this.speedIx + 1) % SPEEDS.length; return this.updateHud(true); }
+    if (a === 'all') return this.selectAll();
+    if (a === 'retreat') {
+      this.battle.fallBack();
+      if (this.paused) this.togglePause();
+      this.toast('Everyone back! Get off the left edge of the map.');
+      return;
+    }
+    if (!ids.length) { this.toast('Pick someone first.'); return; }
+    if (a === 'stop') this.battle.stop(ids);
+    if (a === 'reload') { const ok = ids.map((id) => this.battle.reload(id)).some(Boolean); if (!ok) this.toast('Nothing to reload.'); }
+    if (a === 'heal') {
+      // the most hurt of the chosen ones patches up (one medkit at a time)
+      const hurt = ids.map((id) => this.battle.unit(id)!).filter((u) => u.hp < u.maxHp && u.medkits > 0).sort((p, q) => p.hp / p.maxHp - q.hp / q.maxHp)[0];
+      if (!hurt || !this.battle.heal(hurt.id)) this.toast('Nothing to heal with, or nobody hurt.');
+      else this.floatText(new THREE.Vector3(hurt.x, 0, hurt.y), 'PATCHING UP', '#7ad070');
+    }
+    this.updateHud(true);
+  }
+
+  private togglePause() {
+    if (this.ended) return;
+    this.paused = !this.paused;
+    this.root.classList.toggle('paused', this.paused);
+    this.updateHud(true);
+  }
+
+  private selectAll() {
+    this.selected = new Set(this.battle.alive('player').map((u) => u.id));
+    this.updateHud(true);
   }
 
   private cycle() {
-    const squad = this.battle.alive('player').filter((u) => u.ap > 0);
+    const squad = this.battle.alive('player');
     if (!squad.length) return;
-    const i = this.selected ? squad.indexOf(this.selected) : -1;
-    this.selected = squad[(i + 1) % squad.length];
-    this.focus(this.selected);
-    this.drawMarkers(); this.renderHud();
+    const cur = this.selected.size === 1 ? squad.findIndex((u) => this.selected.has(u.id)) : -1;
+    const next = squad[(cur + 1) % squad.length];
+    this.selected = new Set([next.id]);
+    this.focus(next);
+    this.updateHud(true);
   }
 
-  private focus(u: Unit) { this.camTarget.set(u.x + 0.5, 0, u.y + 0.5); }
+  private focus(u: { x: number; y: number }) { this.camTarget.set(u.x, 0, u.y); }
 
-  /** after any player command: animate what happened, then decide what's next */
-  private async afterAction() {
-    this.busy = true;
-    this.markers.clear();
-    await this.drain();
-    this.busy = false;
-    this.drawMarkers(); this.renderHud();
-    const w = this.battle.winner();
-    if (w) { void this.drain().then(() => this.finish(w === 'player')); return; }
-    if (this.selected && this.selected.ap <= 0) {
-      const next = this.battle.alive('player').find((u) => u.ap > 0);
-      if (next) { this.selected = next; }
-    }
-    this.drawMarkers(); this.renderHud();
-    if (!this.battle.alive('player').some((u) => u.ap > 0)) setTimeout(() => void this.endTurn(), 400);
-  }
-
-  private async endTurn() {
-    if (this.busy || this.ended || this.battle.turn !== 'player') return;
-    this.busy = true;
-    this.markers.clear();
-    await this.drain();
-    let w = this.battle.endTurn();
-    if (!w) {
-      runEnemyTurn(this.battle, this.opts.aggression);
-      await this.drain();
-      w = this.battle.winner() ?? this.battle.endTurn();
-      await this.drain();
-    }
-    this.busy = false;
-    if (w) { this.finish(w === 'player'); return; }
-    this.selected = this.battle.alive('player').find((u) => u.ap > 0);
-    if (this.selected) this.focus(this.selected);
-    this.drawMarkers(); this.renderHud();
-  }
-
-  private retreat() {
-    if (!this.battle.retreatPossible() || this.busy) { this.toast('Get someone to the map edge first.'); return; }
-    this.fled = true;
-    this.finish(false);
-  }
-
-  private finish(won: boolean) {
+  private finish(w: 'player' | 'enemy' | 'fled') {
     if (this.ended) return;
     this.ended = true;
-    this.killed = this.battle.units.filter((u) => u.team === 'enemy' && u.hp <= 0).length;
+    const won = w === 'player', fled = w === 'fled';
+    const units = this.battle.units;
+    const killed = units.filter((u) => u.team === 'enemy' && u.state === 'dead').length;
+    const ammoUsed = this.battle.unit('player')?.shots ?? 0;
+    const lost = units.filter((u) => u.team === 'player' && u.state === 'dead');
+    const late = units.filter((u) => u.id.startsWith('late')).length;
+    this.updateHud(true);
     const panel = document.createElement('div');
     panel.className = 'battle-end panel';
-    const lost = this.battle.units.filter((u) => u.team === 'player' && u.hp <= 0);
-    panel.innerHTML = `<h2>${won ? 'The street is yours.' : this.fled ? 'You slip away.' : 'Defeat.'}</h2>
-      <p>${this.killed} enemies down. ${lost.length ? `Lost: ${lost.map((u) => u.name).join(', ')}.` : 'Everyone made it.'}</p>
+    const mins = Math.floor(this.battle.time / 60), secs = Math.round(this.battle.time % 60);
+    panel.innerHTML = `<h2>${won ? 'The street is yours.' : fled ? 'You slip away.' : 'Defeat.'}</h2>
+      <p>${killed} enemies down in ${mins ? `${mins} min ` : ''}${secs} s.${late ? ` The noise brought ${late} more.` : ''} ${lost.length ? `Lost: ${lost.map((u) => u.name).join(', ')}.` : 'Everyone made it.'}</p>
       <button class="btn">Continue</button>`;
     panel.querySelector('button')!.addEventListener('click', () => {
-      this.opts.onEnd({ won, fled: this.fled, killed: this.killed, units: this.battle.units, ammoUsed: this.ammoUsed });
+      this.opts.onEnd({ won, fled, killed, units, ammoUsed });
       this.dispose();
     });
     this.hud.appendChild(panel);
@@ -595,179 +677,167 @@ export class BattleView {
 
   // ───────────────────────────────────────────── markers & HUD
 
+  /** paths and targets of the chosen ones, and the odds against whoever is under the pointer */
   private drawMarkers() {
+    this.markers.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); });
     this.markers.clear();
-    const me = this.selected;
-    if (!me || me.hp <= 0 || this.battle.turn !== 'player' || this.busy) return;
-    const sel = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 24), new THREE.MeshBasicMaterial({ color: 0xffe080 }));
-    sel.rotation.x = -Math.PI / 2; sel.position.set(me.x + 0.5, 0.04, me.y + 0.5);
-    this.markers.add(sel);
-    const reach = this.battle.reachable(me);
-    const tileMat = new THREE.MeshBasicMaterial({ color: 0x5ac8ff, transparent: true, opacity: 0.16, depthWrite: false });
-    const geo = new THREE.PlaneGeometry(0.92, 0.92);
-    for (const k of reach.keys()) {
-      const [x, y] = k.split(',').map(Number);
-      const m = new THREE.Mesh(geo, tileMat); m.rotation.x = -Math.PI / 2; m.position.set(x + 0.5, 0.03, y + 0.5);
-      this.markers.add(m);
-    }
-    const h = this.hoverTile;
-    if (!h) { this.setTip(''); return; }
-    const target = this.battle.unitAt(h[0], h[1]);
-    if (target?.team === 'enemy') {
-      const can = this.battle.canShoot(me, target);
-      const p = this.battle.preview(me, target);
-      this.line(me.x + 0.5, me.y + 0.5, target.x + 0.5, target.y + 0.5, can ? 0xff6040 : 0x666666);
-      this.setTip(can ? `<b>${p.chance}%</b> to hit ${target.name}${p.flanked ? ' · <span class="flank">FLANKED</span>' : p.cover === 40 ? ' · full cover' : p.cover === 20 ? ' · half cover' : ''} · ${me.weapon.damage[0]}–${me.weapon.damage[1]} dmg`
-        : me.weapon.melee ? `Too far to hit ${target.name}` : me.ammo <= 0 ? 'Out of ammo' : `No line of sight to ${target.name}`);
-      return;
-    }
-    const path = reach.get(`${h[0]},${h[1]}`);
-    if (path) {
-      const pts = [[me.x, me.y], ...path].map(([x, y]) => new THREE.Vector3(x + 0.5, 0.08, y + 0.5));
-      this.markers.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffe080 })));
-      // show cover shields at the destination
-      const covers: string[] = [];
-      for (const e of this.battle.enemiesOf(me)) {
-        const c = this.battle.coverAgainst({ x: h[0], y: h[1] }, e.x, e.y);
-        if (this.battle.los(e.x, e.y, h[0], h[1])) covers.push(c === 40 ? '⛨' : c === 20 ? '◐' : '○');
+    if (this.ended) { this.setTip(''); return; }
+    const ids = this.chosen();
+    for (const id of ids) {
+      const u = this.battle.unit(id)!;
+      if (u.path.length) {
+        const pts = [[u.x, u.y], ...u.path].map(([x, y]) => new THREE.Vector3(x, 0.08, y));
+        this.markers.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffe080, transparent: true, opacity: 0.7 })));
       }
-      this.setTip(covers.length ? `Cover vs. enemies in sight: ${covers.join(' ')}` : 'Out of enemy sight');
-    } else this.setTip('');
+      const t = u.target ? this.battle.unit(u.target) : undefined;
+      if (t && t.state !== 'dead' && t.state !== 'fled') this.line(u.x, u.y, t.x, t.y, u.ordered ? 0xff6040 : 0x996050);
+    }
+    const h = this.hoverUnit;
+    const me = ids.map((id) => this.battle.unit(id)!).find((u) => u);
+    if (h && h.team !== 'player' && me) {
+      const p = this.battle.chance(me, h);
+      const see = this.battle.canSee(me, h);
+      const d = Math.hypot(h.x - me.x, h.y - me.y);
+      const odds = me.weapon.melee ? (d <= 1.6 ? `${p.chance}% to hit` : 'will close in') : see ? `<b>${p.chance}%</b> to hit from here` : 'no line of sight: will move up';
+      this.setTip(`${h.name} ${'■'.repeat(h.hp)} · ${me.name}: ${odds}${p.flanked ? ' · <span class="flank">FLANKED</span>' : p.cover === 40 ? ' · full cover' : p.cover === 20 ? ' · half cover' : ''}`);
+    } else if (h?.team === 'player') this.setTip(`${h.name} · ${h.weapon.name}${h.weapon.melee ? '' : ` ${h.ammo}/${h.weapon.clip}`}`);
+    else this.setTip('');
   }
 
   private line(x0: number, z0: number, x1: number, z1: number, color: number) {
-    this.markers.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x0, 1, z0), new THREE.Vector3(x1, 1, z1)]), new THREE.LineDashedMaterial({ color, dashSize: 0.3, gapSize: 0.2 })).computeLineDistances());
+    this.markers.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x0, 0.6, z0), new THREE.Vector3(x1, 0.6, z1)]), new THREE.LineDashedMaterial({ color, dashSize: 0.3, gapSize: 0.2 })).computeLineDistances());
   }
 
   private tipEl?: HTMLElement;
   private setTip(html: string) {
     if (!this.tipEl) { this.tipEl = document.createElement('div'); this.tipEl.className = 'battle-tip'; this.hud.appendChild(this.tipEl); }
-    this.tipEl.innerHTML = html;
+    if (this.tipEl.innerHTML !== html) this.tipEl.innerHTML = html;
     this.tipEl.style.display = html ? 'block' : 'none';
   }
 
-  private renderHud() {
-    const b = this.battle;
-    const me = this.selected;
-    const card = (u: Unit) => `<div class="ucard ${u === me ? 'sel' : ''} ${u.hp <= 0 ? 'dead' : ''}" data-id="${u.id}">
-        <img src="${portrait((u.meta?.seed as number) ?? 1, { color: u.team === 'player' ? '#8a7a4a' : this.opts.enemyColor, size: 64, kind: u.team === 'enemy' ? this.opts.enemyKind : 'human' })}">
-        <div><b>${u.name}</b><br><span class="hp">${'■'.repeat(u.hp)}<i>${'■'.repeat(Math.max(0, u.maxHp - u.hp))}</i></span><br>
-        <small>${u.weapon.name}${u.weapon.melee ? '' : ` · ${u.ammo}/${u.weapon.clip}`} · AP ${'●'.repeat(u.ap)}${'○'.repeat(Math.max(0, 2 - u.ap))}${u.overwatch ? ' · 👁' : ''}</small></div></div>`;
-    const keep = this.hud.querySelector('.battle-end');
-    const tip = this.tipEl;
+  /** the HUD's frame, built once; buttons and cards are handled by delegation so redraws never eat a click */
+  private buildHud() {
     this.hud.innerHTML = `
-      <div class="battle-top"><span>${this.opts.title}</span><span class="turn ${b.turn}">${b.turn === 'player' ? `ROUND ${b.round} · YOUR MOVE` : 'ENEMY TURN'}</span></div>
-      <div class="squad">${b.units.filter((u) => u.team === 'player').map(card).join('')}</div>
-      <div class="foes">${b.units.filter((u) => u.team === 'enemy').map(card).join('')}</div>
+      <div class="battle-top"><span>${this.opts.title}</span><span class="turn"></span></div>
+      <div class="squad"></div>
+      <div class="foes"></div>
       <div class="actions">
-        <button class="btn icon" data-a="overwatch" title="Overwatch: shoot the first enemy that moves in sight"><img src="assets/icons/act_overwatch.png">Overwatch</button>
-        <button class="btn icon" data-a="reload" title="Reload (1 AP)"><img src="assets/icons/act_reload.png">Reload</button>
-        <button class="btn icon" data-a="heal" title="Use a medkit (1 AP)"><img src="assets/icons/act_heal.png">Heal (${me?.medkits ?? 0})</button>
-        <button class="btn icon" data-a="wait" title="Done with this one"><img src="assets/icons/act_wait.png">Hold</button>
-        <button class="btn icon" data-a="retreat" title="Escape: someone must stand on the map edge"><img src="assets/icons/act_travel.png">Retreat</button>
-        <button class="btn icon primary" data-a="end" title="End turn (Space)"><img src="assets/icons/stat_time.png">End turn</button>
+        <button class="btn icon primary" data-a="pause" title="Pause / resume (Space)"><img src="assets/icons/stat_time.png"><span>Pause</span></button>
+        <button class="btn icon" data-a="speed" title="Speed (1, 2, 3)"><span>1×</span></button>
+        <button class="btn icon" data-a="all" title="Select everyone (Ctrl+A)"><img src="assets/icons/act_wait.png">All</button>
+        <button class="btn icon" data-a="reload" title="Reload (R)"><img src="assets/icons/act_reload.png">Reload</button>
+        <button class="btn icon" data-a="heal" title="Use a medkit (H)"><img src="assets/icons/act_heal.png"><span>Heal</span></button>
+        <button class="btn icon" data-a="stop" title="Stop walking (X)"><img src="assets/icons/act_overwatch.png">Stop</button>
+        <button class="btn icon" data-a="retreat" title="Everyone runs for the left edge"><img src="assets/icons/act_travel.png">Retreat</button>
       </div>
-      <div class="blog">${b.log.slice(-6).map((e) => `<div class="${e.kind}">${e.text}</div>`).join('')}</div>
+      <div class="blog"></div>
       <div class="cam">
         <button class="btn sm" data-cam="left" title="Rotate (Q)">⟲</button><button class="btn sm" data-cam="right" title="Rotate (E)">⟳</button>
         <button class="btn sm" data-cam="in" title="Zoom in">+</button><button class="btn sm" data-cam="out" title="Zoom out">−</button>
       </div>
-      <div class="help">Click a tile to move · click an enemy to attack · Tab next · Q/E rotate · wheel zoom · right-drag pan</div>`;
-    if (tip) this.hud.appendChild(tip);
-    if (keep) this.hud.appendChild(keep);
-    this.hud.querySelectorAll<HTMLElement>('.ucard').forEach((el) => el.addEventListener('click', () => {
-      const u = b.units.find((x) => x.id === el.dataset.id);
-      if (u?.team === 'player' && u.hp > 0) { this.selected = u; this.focus(u); this.drawMarkers(); this.renderHud(); }
-      else if (u) this.focus(u);
-    }));
-    this.hud.querySelectorAll<HTMLElement>('[data-cam]').forEach((el) => el.addEventListener('click', () => {
+      <div class="help">Click / box-select your people · click street: move · click enemy: attack · Space pause · Q/E rotate · right-drag pan</div>`;
+    this.hud.addEventListener('click', (e) => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-a],[data-cam],.ucard');
+      if (!el) return;
+      if (el.dataset.a) return this.command(el.dataset.a);
       const c = el.dataset.cam;
       if (c === 'left') this.camYaw += Math.PI / 4;
       if (c === 'right') this.camYaw -= Math.PI / 4;
       if (c === 'in') this.zoom(0.8);
       if (c === 'out') this.zoom(1.25);
-    }));
-    this.hud.querySelectorAll<HTMLElement>('[data-a]').forEach((el) => el.addEventListener('click', () => {
-      if (this.busy || this.ended) return;
-      const a = el.dataset.a, u = this.selected;
-      if (a === 'end') return void this.endTurn();
-      if (a === 'retreat') return this.retreat();
-      if (!u || u.hp <= 0) return;
-      const ok = a === 'overwatch' ? b.overwatch(u) : a === 'reload' ? b.reload(u) : a === 'heal' ? b.heal(u) : (b.wait(u), true);
-      if (!ok) this.toast(a === 'heal' ? 'Nothing to heal with, or not hurt.' : a === 'reload' ? 'Already loaded, or no AP.' : 'Not possible now.');
-      void this.afterAction();
-    }));
+      if (el.dataset.id) {
+        const u = this.battle.unit(el.dataset.id);
+        if (!u) return;
+        if (u.team === 'player' && u.state !== 'dead' && u.state !== 'fled') {
+          const me = e as MouseEvent;
+          if (me.shiftKey) { if (this.selected.has(u.id)) this.selected.delete(u.id); else this.selected.add(u.id); }
+          else if (this.selected.size === 1 && this.selected.has(u.id)) this.focus(u);
+          else this.selected = new Set([u.id]);
+          this.updateHud(true);
+        } else this.focus(u);
+      }
+    });
+    this.updateHud(true);
+  }
+
+  private cardCache = new Map<string, string>();
+  private setPart(sel: string, html: string) {
+    if (this.cardCache.get(sel) === html) return;
+    this.cardCache.set(sel, html);
+    const el = this.hud.querySelector(sel);
+    if (el) el.innerHTML = html;
+  }
+
+  /** refresh the changing parts (a few times a second, or right away after an order) */
+  private updateHud(now = false) {
+    if (!now && this.hudTimer > 0) return;
+    this.hudTimer = 0.25;
+    const b = this.battle;
+    const state = (u: Fighter) => u.state === 'dead' ? '✝' : u.state === 'fled' ? 'gone' : u.state === 'reloading' ? 'reloading…' : u.state === 'healing' ? 'patching up…' : u.state === 'moving' ? 'moving' : u.target ? 'fighting' : 'ready';
+    const card = (u: Fighter) => `<div class="ucard ${this.selected.has(u.id) ? 'sel' : ''} ${u.state === 'dead' ? 'dead' : ''}" data-id="${u.id}">
+        <img src="${portrait((u.meta?.seed as number) ?? 1, { color: u.team === 'player' ? '#8a7a4a' : this.opts.enemyColor, size: 64, kind: u.team === 'enemy' ? this.opts.enemyKind : 'human' })}">
+        <div><b>${u.name}</b><br><span class="hp">${'■'.repeat(u.hp)}<i>${'■'.repeat(Math.max(0, u.maxHp - u.hp))}</i></span><br>
+        <small>${u.weapon.name}${u.weapon.melee ? '' : ` · ${u.ammo}/${u.weapon.clip}`}${u.team === 'player' ? ` · ${state(u)}` : ''}${u.medkits && u.team === 'player' ? ` · ✚${u.medkits}` : ''}</small></div></div>`;
+    this.setPart('.squad', b.units.filter((u) => u.team === 'player').map(card).join(''));
+    this.setPart('.foes', b.units.filter((u) => u.team === 'enemy' && u.state !== 'dead').map(card).join(''));
+    this.setPart('.blog', this.log.slice(-6).map((e) => `<div class="${e.kind}">${e.text}</div>`).join(''));
+    const t = Math.floor(b.time);
+    const noise = b.noise > 0.5 ? ` · noise ${'▮'.repeat(Math.min(6, Math.ceil(b.noise / 3)))}` : '';
+    this.setPart('.battle-top .turn', this.ended ? 'OVER' : this.paused ? `PAUSED · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}${noise}`);
+    this.hud.querySelector('.battle-top .turn')?.classList.toggle('paused', this.paused);
+    this.setPart('[data-a="pause"] span', this.paused ? 'Resume' : 'Pause');
+    this.setPart('[data-a="speed"] span', `${SPEEDS[this.speedIx]}×`);
+    const healable = this.chosen().reduce((a, id) => a + (this.battle.unit(id)?.medkits ?? 0), 0);
+    this.setPart('[data-a="heal"] span', `Heal (${healable})`);
   }
 
   private toast(text: string) {
     const t = document.createElement('div');
     t.className = 'battle-toast'; t.textContent = text;
     this.root.appendChild(t);
-    setTimeout(() => t.remove(), 2200);
+    setTimeout(() => t.remove(), 2600);
   }
 
-  // ───────────────────────────────────────────── animation
+  // ───────────────────────────────────────────── what happens
 
-  /** play every queued log entry, in order */
-  private async drain() {
-    if (this.playing) { while (this.playing) await wait(30); }
-    this.playing = true;
-    while (this.queue.length) {
-      const e = this.queue.shift()!;
-      await this.play(e);
-      this.renderHud();
-    }
-    this.playing = false;
-  }
-
-  private async play(e: BattleLog) {
-    const unit = e.unit ? this.battle.units.find((u) => u.id === e.unit) : undefined;
+  /** draw one moment of the fight: shots, hits, falls */
+  private onEvent(e: FightEvent) {
+    if (e.text) { this.log.push(e); if (this.log.length > 30) this.log.shift(); }
     const obj = e.unit ? this.unitObj.get(e.unit) : undefined;
-    if (e.kind === 'move' && obj && e.path) {
-      for (const [x, y] of e.path) {
-        const from = obj.position.clone(), to = new THREE.Vector3(x + 0.5, 0, y + 0.5);
-        obj.rotation.y = Math.atan2(-(to.z - from.z), to.x - from.x);
-        await this.tween(140, (t) => { obj.position.lerpVectors(from, to, t); obj.position.y = Math.abs(Math.sin(t * Math.PI)) * 0.08; });
-      }
-      return;
-    }
-    if ((e.kind === 'hit' || e.kind === 'miss') && obj && e.target) {
-      const tObj = this.unitObj.get(e.target)!;
-      const tu = this.battle.units.find((u) => u.id === e.target)!;
-      obj.rotation.y = Math.atan2(-(tObj.position.z - obj.position.z), tObj.position.x - obj.position.x);
-      const melee = unit?.weapon.melee;
-      if (melee) {
-        const home = obj.position.clone(), lunge = home.clone().lerp(tObj.position, 0.45);
-        await this.tween(120, (t) => obj.position.lerpVectors(home, lunge, t));
-        await this.tween(120, (t) => obj.position.lerpVectors(lunge, home, t));
+    const tObj = e.target ? this.unitObj.get(e.target) : undefined;
+    const tu = e.target ? this.battle.unit(e.target) : undefined;
+    if ((e.kind === 'hit' || e.kind === 'miss') && obj && tObj && e.from && e.to) {
+      if (e.melee) {
+        // a lunge: the body leans in and back
+        const body = obj.getObjectByName('body')!;
+        void this.tween(220, (t) => { body.position.x = Math.sin(t * Math.PI) * 0.35; });
       } else {
         const gun = 1.0 * FIGHTER_SCALE;
-        const a = obj.position.clone().setY(gun), b = tObj.position.clone().setY(gun);
+        const a = new THREE.Vector3(e.from[0], gun, e.from[1]), b = new THREE.Vector3(e.to[0], gun, e.to[1]);
         if (e.kind === 'miss') b.add(new THREE.Vector3((Math.random() - 0.5) * 1.2, (Math.random() - 0.3) * 0.8, (Math.random() - 0.5) * 1.2));
         const tracer = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: 0xffd080, transparent: true }));
         const flash = new THREE.PointLight(0xffa040, 6, 4); flash.position.copy(a);
         this.fx.add(tracer, flash);
-        await this.tween(160, (t) => { (tracer.material as THREE.LineBasicMaterial).opacity = 1 - t; flash.intensity = 6 * (1 - t); });
-        this.fx.remove(tracer, flash);
+        void this.tween(140, (t) => { (tracer.material as THREE.LineBasicMaterial).opacity = 1 - t; flash.intensity = 6 * (1 - t); }).then(() => { this.fx.remove(tracer, flash); tracer.geometry.dispose(); });
       }
       if (e.kind === 'hit') {
-        const body = tObj.getObjectByName('body')!;
-        await this.tween(160, (t) => { body.rotation.z = Math.sin(t * Math.PI) * 0.25; });
-        this.floatText(tObj.position, e.text.match(/for (\d+)/)?.[1] ?? '', e.text.includes('critical') ? '#ff5030' : '#ffd080');
-      } else this.floatText(tObj.position, 'miss', '#aaa');
-      this.updateHpBar(tu);
+        if (tu && tu.hp > 0) { const body = tObj.getObjectByName('body')!; void this.tween(160, (t) => { body.rotation.z = Math.sin(t * Math.PI) * 0.25; }); }
+        this.floatText(tObj.position, String(e.damage ?? ''), e.crit ? '#ff5030' : '#ffd080');
+      } else if (!e.melee) this.floatText(tObj.position, 'miss', '#999');
       return;
     }
-    if (e.kind === 'kill' && e.target) {
-      const tObj = this.unitObj.get(e.target)!;
+    if (e.kind === 'kill' && tObj) {
       const body = tObj.getObjectByName('body')!;
-      const ring = tObj.getObjectByName('ring');
-      if (ring) ring.visible = false;
-      await this.tween(400, (t) => { body.rotation.z = (Math.PI / 2) * easeOut(t); body.position.y = -0.1 * t; });
+      const ring = tObj.getObjectByName('ring'); if (ring) ring.visible = false;
+      const sel = tObj.getObjectByName('sel'); if (sel) sel.visible = false;
+      void this.tween(400, (t) => { body.rotation.z = (Math.PI / 2) * easeOut(t); body.position.y = -0.1 * t; });
+      if (tu?.team === 'player') this.toast(`${tu.name} is down!`);
+      this.updateHud(true);
       return;
     }
-    if (e.kind === 'turn') { this.toast(e.text); await wait(350); return; }
-    if (e.kind === 'info' && unit) { this.floatText(this.unitObj.get(unit.id)!.position, e.text.includes('overwatch') ? 'OVERWATCH' : e.text.includes('reload') ? 'RELOAD' : '+HP', '#5ac8ff'); await wait(250); }
+    if (e.kind === 'reload' && obj) this.floatText(obj.position, 'RELOAD', '#5ac8ff');
+    if (e.kind === 'heal' && obj) this.floatText(obj.position, e.text.match(/\+\d+/)?.[0] ?? '+HP', '#7ad070');
+    if (e.kind === 'info' && e.text) { this.toast(e.text); if (e.unit && !this.unitObj.has(e.unit)) { const u = this.battle.unit(e.unit); if (u) this.addUnit(u); } }
   }
 
   private floatText(pos: THREE.Vector3, text: string, color: string) {
@@ -791,15 +861,19 @@ export class BattleView {
 
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
-    const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000);
+    const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     if (this.keys.has('q')) this.camYaw += dt * 1.5;
     if (this.keys.has('e')) this.camYaw -= dt * 1.5;
     const sp = dt * 10;
-    if (this.keys.has('w')) this.pan(0, -sp);
-    if (this.keys.has('s')) this.pan(0, sp);
-    if (this.keys.has('a')) this.pan(-sp, 0);
-    if (this.keys.has('d')) this.pan(sp, 0);
+    if (!this.keys.has('control') && !this.keys.has('meta')) {
+      if (this.keys.has('w')) this.pan(0, -sp);
+      if (this.keys.has('s')) this.pan(0, sp);
+      if (this.keys.has('a')) this.pan(-sp, 0);
+      if (this.keys.has('d')) this.pan(sp, 0);
+    }
+    // the fight itself: real time, unless paused
+    if (!this.paused && !this.ended) this.battle.step(dt * SPEEDS[this.speedIx]);
     const pitch = 0.95;
     this.camera.position.set(
       this.camTarget.x + Math.sin(this.camYaw) * Math.cos(pitch) * this.camDist,
@@ -809,16 +883,31 @@ export class BattleView {
     this.camera.lookAt(this.camTarget);
     this.fadeOccluders();
     for (const u of this.battle.units) {
+      const o = this.unitObj.get(u.id) ?? this.addUnit(u);
       this.updateHpBar(u);
-      const o = this.unitObj.get(u.id);
-      if (o && u.hp > 0 && !this.playing) { const body = o.getObjectByName('body')!; body.position.y = Math.sin(now / 400 + u.x) * 0.015; }
+      if (u.state === 'fled') { o.visible = false; continue; }
+      o.position.x = u.x; o.position.z = u.y;
+      const sel = o.getObjectByName('sel');
+      if (sel) sel.visible = u.state !== 'dead' && this.selected.has(u.id);
+      if (u.state === 'dead') continue;
+      // turn smoothly toward where they face
+      let d = -u.facing - o.rotation.y;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      o.rotation.y += d * Math.min(1, dt * 12);
+      const body = o.getObjectByName('body')!;
+      body.position.y = u.state === 'moving' ? Math.abs(Math.sin(now / 90 + u.x)) * 0.06 : Math.sin(now / 400 + u.x) * 0.015;
     }
+    this.hudTimer -= dt; this.markTimer -= dt;
+    if (this.markTimer <= 0) { this.markTimer = 0.1; this.drawMarkers(); }
+    const w = this.battle.winner();
+    if (w && !this.ended) this.finish(w);
+    this.updateHud();
     this.renderer.render(this.scene, this.camera);
   };
 }
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const _ray = new THREE.Raycaster();
+
 
 /** a façade: wall colour with rows of dark, sometimes broken windows (tiles every storey) */
 function facadeTexture(wall: string, glass: string) {

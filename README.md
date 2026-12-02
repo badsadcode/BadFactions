@@ -17,7 +17,7 @@ It ships with two front-ends:
 
 | | |
 |---|---|
-| **POPIÓŁ** (`index.html`) | A survival game in post-apocalyptic Warsaw: real-time travel across the real city (OpenStreetMap), scavenging, crafting, trading at live simulated prices, jobs generated from what settlements actually lack, hired companions, and turn-based 3D encounters (cover, flanking, overwatch). |
+| **POPIÓŁ** (`index.html`) | A survival game in post-apocalyptic Warsaw: real-time travel across the real city (OpenStreetMap), scavenging, crafting, trading at live simulated prices, jobs generated from what settlements actually lack, hired companions, and real-time 3D fights on the real streets (pause anytime, squad orders, cover and flanking, gunfire draws the infected). |
 | **Faction Lab** (`lab.html`) | A sandbox: pick a theme pack and a seed, press play, watch the world argue with itself. Exports scenarios and live states as JSON. |
 | **Devlog** (`devlog.html`) | The non-technical story of how it was built. |
 
@@ -61,7 +61,7 @@ engine/         THE engine, in C# (.NET 8, no dependencies): BadFactions.Core, i
                 and BadFactions.Wasm, the browser build (engine + BadBuilding) → public/engine/
 src/engine/     the thin TypeScript front for the browser build (same API the game always used)
 src/packs/      theme packs as JSON: postapoc, fantasy, modern
-src/tactics/    turn-based combat rules, battle map generator, enemy AI (also engine-free)
+src/tactics/    real-time combat (rules.ts field, realtime.ts fight), battle map generator (engine-free)
 src/game/       POPIÓŁ: Warsaw scenario, survival rules, map view, 3D battles, UI
 src/lab/        Faction Lab
 tools/          fetch_osm.py (district outlines), bake_streets.py (every street, building and park as map tiles,

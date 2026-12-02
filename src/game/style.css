@@ -235,3 +235,10 @@ b { font-weight: 600; }
 .person img { width: 36px; height: 36px; }
 .hist p { margin: 2px 0; font-size: 14px; }
 .hist small { display: inline-block; min-width: 74px; }
+
+/* real-time fights: drag-select box, paused look */
+.battle-box { position: absolute; border: 1px solid #ffe080; background: rgba(255, 224, 128, 0.12); pointer-events: none; z-index: 5; }
+.battle.paused canvas { filter: saturate(0.55) brightness(0.92); }
+.battle-top .turn.paused { color: #5ac8ff; }
+.ucard.sel { outline: 2px solid #ffe080; }
+.blog:empty { display: none; }

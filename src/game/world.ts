@@ -66,7 +66,8 @@ export interface Encounter {
   fleeChance: number;
 }
 
-export interface EnemySpec { name: string; hp: number; aim: number; mobility: number; weapon: Weapon; seed: number }
+/** speed: tiles (2 m) a second; leave it out for the usual ~2 (a brisk run) */
+export interface EnemySpec { name: string; hp: number; aim: number; mobility: number; speed?: number; weapon: Weapon; seed: number }
 
 export interface BattleOutcome { won: boolean; fled: boolean; killed: number; playerHp: number; playerMaxHp: number; squad: { id: string; hp: number; maxHp: number }[]; ammoUsed: number }
 
@@ -345,8 +346,12 @@ export class Game {
     const seed = r.int(1, 1e9);
     const gun = (id: string) => ({ ...ITEMS[id].weapon! });
     switch (faction) {
-      case 'zarazeni': return { name: r.pick(['Infected', 'Shambler', 'Runner', 'Bloated one']), hp: r.int(5, 8), aim: 62, mobility: r.chance(0.3) ? 9 : 6, weapon: { name: 'Claws', damage: [2, 4], range: 1, clip: 1, melee: true }, seed };
-      case undefined: return { name: 'Stray dog', hp: r.int(3, 5), aim: 60, mobility: 9, weapon: { name: 'Bite', damage: [1, 3], range: 1, clip: 1, melee: true }, seed };
+      case 'zarazeni': {
+        const kind = r.pick(['Infected', 'Shambler', 'Runner', 'Bloated one', 'Infected']);
+        const speed = kind === 'Runner' ? 2.3 : kind === 'Bloated one' ? 0.45 : r.range(0.55, 0.8);
+        return { name: kind, hp: kind === 'Bloated one' ? r.int(9, 12) : r.int(5, 8), aim: 62, mobility: 6, speed, weapon: { name: 'Claws', damage: [2, 4], range: 1, clip: 1, melee: true, cooldown: 1.3 }, seed };
+      }
+      case undefined: return { name: 'Stray dog', hp: r.int(3, 5), aim: 60, mobility: 9, speed: 3.4, weapon: { name: 'Bite', damage: [1, 3], range: 1, clip: 1, melee: true }, seed };
       case 'psy': return { name: r.pick(['Dog', 'Mongrel', 'Pitbull', 'Rottweiler']) + ` ${i + 1}`, hp: r.int(6, 8), aim: 52, mobility: 6, weapon: r.pick([gun('pistol'), gun('pipe_club'), gun('shotgun'), gun('pistol')]), seed };
       case 'straz': return { name: `Guardsman ${i + 1}`, hp: 8, aim: 66, mobility: 6, weapon: r.chance(0.6) ? gun('rifle') : gun('pistol'), seed };
       case 'syrena': return { name: r.pick(['Sister', 'Brother', 'Acolyte']) + ` ${i + 1}`, hp: 7, aim: 55, mobility: 7, weapon: r.chance(0.5) ? { name: 'Sabre', damage: [3, 5], range: 1, clip: 1, melee: true } : gun('shotgun'), seed };
@@ -447,22 +452,37 @@ export class Game {
     const vest = p.inv.armor_vest ? 4 : 0;
     const maxHp = 10 + vest;
     const me: Unit = {
-      id: 'player', name: p.name, team: 'player', x: 0, y: 0, hp: Math.max(1, Math.round((p.health / 100) * maxHp)), maxHp, ap: 2, aim: 68, mobility: 6,
-      weapon: weaponOf(p.weapon), ammo: 0, overwatch: false, medkits: (p.inv.medkit ?? 0) + Math.floor((p.inv.bandage ?? 0) / 2), meta: { seed: p.seed, player: true },
+      id: 'player', name: p.name, team: 'player', x: 0, y: 0, hp: Math.max(1, Math.round((p.health / 100) * maxHp)), maxHp, aim: 68, mobility: 6,
+      weapon: weaponOf(p.weapon), ammo: 0, medkits: (p.inv.medkit ?? 0) + Math.floor((p.inv.bandage ?? 0) / 2), meta: { seed: p.seed, player: true },
     };
     me.ammo = ammoFor(me.weapon);
     const squad: Unit[] = p.squad.map((c) => {
       const w = weaponOf(c.weapon);
-      return { id: c.id, name: c.name, team: 'player', x: 0, y: 0, hp: Math.max(1, Math.round(c.health / 10)), maxHp: 10, ap: 2, aim: c.aim, mobility: 6, weapon: w, ammo: w.melee ? 1 : w.clip, overwatch: false, medkits: 0, meta: { seed: c.seed, faction: c.faction } };
+      return { id: c.id, name: c.name, team: 'player', x: 0, y: 0, hp: Math.max(1, Math.round(c.health / 10)), maxHp: 10, aim: c.aim, mobility: 6, weapon: w, ammo: w.melee ? 1 : w.clip, medkits: 0, meta: { seed: c.seed, faction: c.faction } };
     });
     for (const [i, a] of (e.allies ?? []).entries()) {
-      squad.push({ id: `ally${i}`, name: a.name, team: 'player', faction: this.sim.settlement(e.defend ?? '')?.faction, x: 0, y: 0, hp: a.hp, maxHp: a.hp, ap: 2, aim: a.aim, mobility: a.mobility, weapon: a.weapon, ammo: a.weapon.clip, overwatch: false, medkits: 0, meta: { seed: a.seed, ally: true } });
+      squad.push({ id: `ally${i}`, name: a.name, team: 'player', faction: this.sim.settlement(e.defend ?? '')?.faction, x: 0, y: 0, hp: a.hp, maxHp: a.hp, aim: a.aim, mobility: a.mobility, weapon: a.weapon, ammo: a.weapon.clip, medkits: 0, meta: { seed: a.seed, ally: true } });
     }
     const enemies: Unit[] = e.enemies.map((s, i) => ({
-      id: `en${i}`, name: s.name, team: 'enemy', faction: e.faction, x: 0, y: 0, hp: s.hp, maxHp: s.hp, ap: 0, aim: s.aim, mobility: s.mobility,
-      weapon: s.weapon, ammo: s.weapon.clip, overwatch: false, medkits: e.faction === 'straz' ? 1 : 0, meta: { seed: s.seed, faction: e.faction },
+      id: `en${i}`, name: s.name, team: 'enemy', faction: e.faction, x: 0, y: 0, hp: s.hp, maxHp: s.hp, aim: s.aim, mobility: s.mobility, speed: s.speed,
+      weapon: s.weapon, ammo: s.weapon.clip, medkits: e.faction === 'straz' ? 1 : 0, meta: { seed: s.seed, faction: e.faction },
     }));
     return { player: [me, ...squad], enemies };
+  }
+
+  /**
+   * Gunfire draws more of the infected (Project Zomboid rules): for a fight with them, who comes
+   * next when the noise builds up. Undefined for fights where nobody else is listening.
+   */
+  reinforcements(e: Encounter): ((n: number) => Unit | undefined) | undefined {
+    if (e.faction !== 'zarazeni') return undefined;
+    return (n) => {
+      const s = this.enemy('zarazeni', n);
+      return {
+        id: `late${n}`, name: s.name, team: 'enemy', faction: 'zarazeni', x: 0, y: 0, hp: s.hp, maxHp: s.hp, aim: s.aim, mobility: s.mobility, speed: s.speed,
+        weapon: s.weapon, ammo: 1, medkits: 0, meta: { seed: s.seed, faction: 'zarazeni' },
+      };
+    };
   }
 
   /** apply what happened in a battle */

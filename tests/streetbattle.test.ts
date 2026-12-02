@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import { streetBattleMap, tilesAround, type TileJson } from '../src/game/streetbattle';
 import { LANDMARKS, toKm } from '../src/game/warsaw';
-import { Battle } from '../src/tactics/rules';
+import { Field } from '../src/tactics/rules';
 import { deployment } from '../src/tactics/mapgen';
 import { Rng } from '../src/engine';
 
@@ -47,7 +47,7 @@ describe.skipIf(!has)('battles on real streets', () => {
     expect(left.length).toBe(3);
     expect(right.length).toBe(3);
     // flood fill from the left squad over walkable tiles: someone on the right must be reachable
-    const b = new Battle(m, [], 1);
+    const b = new Field(m);
     const seen = new Set<string>([`${left[0][0]},${left[0][1]}`]);
     const queue = [left[0]];
     while (queue.length) {

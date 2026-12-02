@@ -6,7 +6,7 @@ import './style.css';
 import { PACKS } from '../packs';
 import { ago, historyAt, standing, tracesAt, initEngine } from '../engine';
 import type { SettlementState } from '../engine';
-import { Battle } from '../tactics/rules';
+import { Skirmish } from '../tactics/realtime';
 import { deployment, generateBattleMap } from '../tactics/mapgen';
 import { Rng } from '../engine/rng';
 import { Game, SAVE_KEY, type Encounter, type GameSave, type Notice } from './world';
@@ -521,11 +521,15 @@ async function startBattle(e: Encounter) {
   const map = (await realStreetMap(bx, by, seed)) ?? generateBattleMap(seed, e.setting);
   const rng = new Rng(seed);
   const { player, enemies } = game.battleUnits(e);
-  deployment(map, 'left', player.length, rng).forEach(([x, y], i) => { player[i].x = x; player[i].y = y; });
+  // deployment hands out tiles; fighters stand in the middle of theirs
+  deployment(map, 'left', player.length, rng).forEach(([x, y], i) => { player[i].x = x + 0.5; player[i].y = y + 0.5; });
   const spots = deployment(map, 'right', enemies.length, rng);
-  enemies.forEach((u, i) => { [u.x, u.y] = spots[i] ?? spots[0]; });
-  const battle = new Battle(map, [...player, ...enemies.slice(0, spots.length)], seed);
+  enemies.forEach((u, i) => { const [x, y] = spots[i] ?? spots[0]; u.x = x + 0.5; u.y = y + 0.5; });
   const f = e.faction ? game.sim.faction(e.faction) : undefined;
+  const battle = new Skirmish(map, [...player, ...enemies.slice(0, spots.length)], seed, {
+    aggression: f ? game.sim.behaviour(f).aggression : 0.8,
+    reinforcement: game.reinforcements(e),
+  });
   const settlement = e.title.startsWith('Assault on ') ? game.nearbySettlement() : undefined;
   new BattleView($('#battle'), battle, {
     title: map.place ? `${e.title} · ${map.place}` : e.title,
