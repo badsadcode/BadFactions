@@ -22,6 +22,8 @@ export interface BattleViewOptions {
 }
 
 const TILE = 1;
+/** fighters are modelled ~1.7 units tall; this brings them to human size on 2 m tiles */
+const FIGHTER_SCALE = 0.55;
 /** ground colours for maps cut from the real city (src/game/streetbattle.ts) */
 const GROUND: Record<string, [number, number, number]> = {
   road: [50, 50, 48], sidewalk: [84, 80, 72], yard: [70, 64, 50], path: [86, 78, 60], park: [56, 72, 44], forest: [44, 60, 36],
@@ -51,7 +53,7 @@ export class BattleView {
   private playing = false;
   private busy = false;
   private camYaw = Math.PI * 0.25;
-  private camDist = 22;
+  private camDist = 15;
   private camTarget = new THREE.Vector3();
   private keys = new Set<string>();
   private raf = 0;
@@ -299,6 +301,8 @@ export class BattleView {
       if (u.team === 'player' && u.id === 'player') { const hat = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.32), mat(0x2a2a24)); hat.position.y = 1.65; body.add(hat); }
     }
     body.traverse((o) => { o.castShadow = true; });
+    // fighters at human size: about 1.8 m against 2 m tiles and 3 m storeys
+    body.scale.setScalar(FIGHTER_SCALE);
     grp.add(body);
     // team ring
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.44, 24), new THREE.MeshBasicMaterial({ color: u.team === 'player' ? COLORS.player : COLORS.enemy, transparent: true, opacity: 0.8 }));
@@ -308,7 +312,7 @@ export class BattleView {
     const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 12;
     const tex = new THREE.CanvasTexture(canvas);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
-    sprite.scale.set(0.9, 0.17, 1); sprite.position.y = isDog ? 1.0 : 1.95;
+    sprite.scale.set(0.9, 0.17, 1); sprite.position.y = isDog ? 0.65 : 1.25;
     grp.add(sprite);
     this.hpBars.set(u.id, { sprite, canvas, tex, last: '' });
     return grp;
@@ -366,7 +370,7 @@ export class BattleView {
       if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
       if (pinch && pts.size >= 2) {
         const [a, b] = [...pts.values()];
-        this.camDist = Math.max(8, Math.min(40, pinch.dist * pinch.d / Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]))));
+        this.camDist = Math.max(5, Math.min(32, pinch.dist * pinch.d / Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]))));
         return;
       }
       const panning = drag && (drag.button === 2 || e.pointerType === 'touch');
@@ -407,7 +411,7 @@ export class BattleView {
   private fadeOccluders() {
     if (!this.buildings.length) return;
     const hide = new Set<THREE.Object3D>();
-    const targets = [this.camTarget.clone().setY(0.5), ...this.battle.alive('player').map((u) => new THREE.Vector3(u.x + 0.5, 0.9, u.y + 0.5))];
+    const targets = [this.camTarget.clone().setY(0.5), ...this.battle.alive('player').map((u) => new THREE.Vector3(u.x + 0.5, 0.6, u.y + 0.5))];
     if (this.hoverTile) targets.push(new THREE.Vector3(this.hoverTile[0] + 0.5, 0.5, this.hoverTile[1] + 0.5));
     for (const t of targets) {
       const dir = t.clone().sub(this.camera.position);
@@ -480,7 +484,7 @@ export class BattleView {
     }
   }
 
-  private zoom(f: number) { this.camDist = Math.max(8, Math.min(40, this.camDist * f)); }
+  private zoom(f: number) { this.camDist = Math.max(5, Math.min(32, this.camDist * f)); }
 
   private pan(dx: number, dy: number) {
     const fwd = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
@@ -737,7 +741,8 @@ export class BattleView {
         await this.tween(120, (t) => obj.position.lerpVectors(home, lunge, t));
         await this.tween(120, (t) => obj.position.lerpVectors(lunge, home, t));
       } else {
-        const a = obj.position.clone().setY(1.0), b = tObj.position.clone().setY(1.0);
+        const gun = 1.0 * FIGHTER_SCALE;
+        const a = obj.position.clone().setY(gun), b = tObj.position.clone().setY(gun);
         if (e.kind === 'miss') b.add(new THREE.Vector3((Math.random() - 0.5) * 1.2, (Math.random() - 0.3) * 0.8, (Math.random() - 0.5) * 1.2));
         const tracer = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: 0xffd080, transparent: true }));
         const flash = new THREE.PointLight(0xffa040, 6, 4); flash.position.copy(a);
@@ -771,9 +776,9 @@ export class BattleView {
     const g = c.getContext('2d')!;
     g.font = 'bold 28px monospace'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#000'; g.strokeText(text, 64, 30); g.fillStyle = color; g.fillText(text, 64, 30);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
-    s.scale.set(1.4, 0.44, 1); s.position.copy(pos).setY(2.2);
+    s.scale.set(1.4, 0.44, 1); s.position.copy(pos).setY(1.5);
     this.fx.add(s);
-    void this.tween(900, (t) => { s.position.y = 2.2 + t * 0.8; s.material.opacity = 1 - t * t; }).then(() => this.fx.remove(s));
+    void this.tween(900, (t) => { s.position.y = 1.5 + t * 0.8; s.material.opacity = 1 - t * t; }).then(() => this.fx.remove(s));
   }
 
   private tween(ms: number, f: (t: number) => void) {

@@ -17,8 +17,8 @@ import { Rng } from '../core/rng';
 import type { BattleMap, Tile } from '../tactics/rules';
 import type { BuildingRequest } from './badbuilding';
 
-export const CELL = 3;            // metres per battle tile
-export const W = 24, H = 18;      // battle tiles (72 m × 54 m)
+export const CELL = 2;            // metres per battle tile (XCOM-ish: a person, a car is 2 × 1)
+export const W = 28, H = 20;      // battle tiles (56 m × 40 m)
 
 type Flat = number[];
 export interface TileJson { [layer: string]: unknown }
@@ -244,9 +244,9 @@ export function streetBattleMap(tiles: Map<string, TileJson>, x: number, y: numb
     const r = new Rng(`bld:${Math.round(blds[b].bb[0])}:${Math.round(blds[b].bb[1])}`);
     const area = (blds[b].bb[2] - blds[b].bb[0]) * (blds[b].bb[3] - blds[b].bb[1]);
     // storeys from footprint size (blocks are big, villas and garages small); kept low enough to see the fight
-    const storeys = area > 2500 ? r.int(3, 4) : area > 400 ? r.int(2, 3) : 1;
+    const storeys = area > 2500 ? r.int(3, 4) : area > 400 ? 2 : 1;
     const points = blds[b].pts.map(([px, py]) => toCell(px, py));
-    return { kind: 'building', points, height: 0.4 + storeys * 0.75, request: buildingRequest(b) };
+    return { kind: 'building', points, height: 0.3 + storeys * (3 / CELL), request: buildingRequest(b) };
   });
 
   /**
@@ -261,12 +261,12 @@ export function streetBattleMap(tiles: Map<string, TileJson>, x: number, y: numb
     const neighbours = blds.filter((o, n) => n !== b && o.bb[0] < bb[2] + 25 && o.bb[2] > bb[0] - 25 && o.bb[1] < bb[3] + 25 && o.bb[3] > bb[1] - 25).map((o) => m(o.pts));
     const streets = roads.filter((r) => r.kind !== 'path').map((r) => ({ points: m(r.pts), halfWidth: ROAD_HALF[r.kind] ?? 4 }));
     // tall towers are trimmed to keep the fight readable (the camera can't see over a 20-storey block)
-    const levels = f.levels ? Math.min(f.levels, 6) : undefined;
+    const levels = f.levels ? Math.min(f.levels, 5) : undefined;
     return {
       id: `bld:${Math.round(bb[0])}:${Math.round(bb[1])}`,
       seed: (Math.abs(Math.round(bb[0]) * 73856093) ^ Math.abs(Math.round(bb[1]) * 19349663)) >>> 0,
       outer: m(blds[b].pts),
-      type: f.type, levels, height: f.levels && f.levels > 6 ? undefined : f.height, roof: f.roof, startYear: f.year,
+      type: f.type, levels, height: f.levels && f.levels > 5 ? undefined : f.height, roof: f.roof, startYear: f.year,
       heritage: f.heritage, material: f.material, houseNumber: f.number,
       neighbours, streets, lod: 1,
     };

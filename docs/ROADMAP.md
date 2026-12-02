@@ -14,9 +14,10 @@
 
 - Battles get real buildings from BadBuilding, compiled to WebAssembly and run in the browser; OSM facts (type, storeys, year, heritage, material, roof), neighbours and streets go in, so styles and party walls make sense.
 
+- Scale: 2 m battle tiles, human-size fighters (about 1.8 m), 3 m storeys, 4 × 2 m cars.
+
 ## Next
 
-0. **Scale.** Fighters are oversized next to BadBuilding's buildings (3 m tiles, ~1 storey per tile). Options: smaller tiles, or smaller fighters with clearer selection markers.
 0. **BadBuilding off the main thread.** Generation runs ~0.1 s per building on the main thread, one per frame; a Web Worker would remove the small hitches.
 
 1. **BadBuilding in encounters.** BadBuilding (C#, .NET 8) generates PRL slab blocks, kamienice and

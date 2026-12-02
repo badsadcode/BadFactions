@@ -37,7 +37,7 @@ describe.skipIf(!has)('battles on real streets', () => {
     expect(reqs.some((r) => r.type)).toBe(true);            // OSM says what the building is
     expect(reqs.some((r) => r.neighbours.length > 0)).toBe(true); // Old Town: tenements touch each other
     expect(reqs.every((r) => r.streets.length > 0)).toBe(true);
-    expect(reqs.every((r) => !r.levels || r.levels <= 6)).toBe(true);
+    expect(reqs.every((r) => !r.levels || r.levels <= 5)).toBe(true);
   });
 
   for (const id of spots) it(`${id}: both sides can deploy and reach each other`, () => {
