@@ -36,6 +36,17 @@ npm test
 ```
 
 ```bash
+dotnet test engine/BadFactions.Tests
+```
+
+```bash
+tools/build_engine.sh
+```
+
+The last one rebuilds the browser engine after changing the C# (needs .NET 9 with wasm-tools; the
+BadFactions cloud environment has it).
+
+```bash
 npm run sim -- fantasy 365 7
 ```
 
@@ -46,7 +57,9 @@ Pushing to `main` deploys to GitHub Pages (`.github/workflows/pages.yml`: test, 
 ## Layout
 
 ```
-src/core/       the engine: pure TypeScript, no DOM, deterministic (see docs/SIM.md)
+engine/         THE engine, in C# (.NET 8, no dependencies): BadFactions.Core, its tests (golden runs),
+                and BadFactions.Wasm, the browser build (engine + BadBuilding) → public/engine/
+src/engine/     the thin TypeScript front for the browser build (same API the game always used)
 src/packs/      theme packs as JSON: postapoc, fantasy, modern
 src/tactics/    turn-based combat rules, battle map generator, enemy AI (also engine-free)
 src/game/       POPIÓŁ: Warsaw scenario, survival rules, map view, 3D battles, UI
@@ -54,17 +67,21 @@ src/lab/        Faction Lab
 tools/          fetch_osm.py (district outlines), bake_streets.py (every street, building and park as map tiles,
                 plus the walking network), gen_icons.py (draws every icon and UI piece), headless.ts
 public/         baked map data, generated art, devlog images
-vendor/         BadBuilding (git submodule), compiled to WebAssembly by tools/build_badbuilding.sh into public/badbuilding/
+vendor/         BadBuilding (git submodule), compiled into the browser engine by tools/build_engine.sh
 tests/          vitest: determinism, save/load, packs, reputation, trading, tactics
 docs/           SIM.md (engine and data formats, porting notes), ROADMAP.md
 ```
 
 ## Using the engine
 
+One engine, in C#: Godot and other .NET hosts use `engine/BadFactions.Core` directly (see
+[engine/README.md](engine/README.md)); the browser runs the very same code as WebAssembly.
+
 ```ts
-import { Simulation, generateScenario, playerDeed } from './src/core';
+import { initEngine, Simulation, generateScenario, playerDeed } from './src/engine';
 import { PACKS } from './src/packs';
 
+await initEngine();
 const pack = PACKS.fantasy;
 const sim = Simulation.create(pack, generateScenario(pack, { seed: 42 }));
 sim.on('raid.result', (e) => console.log(e.text));

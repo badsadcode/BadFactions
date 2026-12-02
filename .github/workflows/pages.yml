@@ -24,6 +24,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # the engine is C#: prove it still tells the same story as the golden runs
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test engine/BadFactions.Tests
       - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3

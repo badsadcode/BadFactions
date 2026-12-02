@@ -4,7 +4,7 @@ import { streetBattleMap, tilesAround, type TileJson } from '../src/game/streetb
 import { LANDMARKS, toKm } from '../src/game/warsaw';
 import { Battle } from '../src/tactics/rules';
 import { deployment } from '../src/tactics/mapgen';
-import { Rng } from '../src/core';
+import { Rng } from '../src/engine';
 
 const dir = 'public/data/warsaw/z1';
 const has = fs.existsSync(dir);

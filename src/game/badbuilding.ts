@@ -1,13 +1,15 @@
 /**
  * BadBuilding in the browser: the C# building generator (vendor/BadBuilding), compiled to
- * WebAssembly by tools/build_badbuilding.sh and served from public/badbuilding/.
+ * WebAssembly together with the BadFactions engine by tools/build_engine.sh (public/engine/).
  *
- *   const bb = await badBuilding();          // starts the .NET runtime once (≈1 MB download)
+ *   const bb = await badBuilding();          // shares the engine's runtime (already running)
  *   const glb = bb?.generate(request);       // a building as a GLB (Uint8Array), ~0.1 s each
  *
  * If anything goes wrong (old browser, blocked download) it resolves to undefined and the game
  * keeps its plain extruded buildings.
  */
+
+import { buildingsApi } from '../engine';
 
 export interface BuildingRequest {
   id: string;
@@ -39,13 +41,11 @@ let loading: Promise<BadBuildingApi | undefined> | undefined;
 export function badBuilding(): Promise<BadBuildingApi | undefined> {
   loading ??= (async () => {
     try {
-      const url = new URL('badbuilding/_framework/dotnet.js', document.baseURI).href;
-      const { dotnet } = await import(/* @vite-ignore */ url);
-      const runtime = await dotnet.create();
-      const ex = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName);
+      // BadBuilding is compiled into the same WebAssembly runtime as the BadFactions engine
+      const b = await buildingsApi();
       const api: BadBuildingApi = {
-        generate: (r) => ex.Api.Generate(JSON.stringify(r)) as Uint8Array,
-        info: () => JSON.parse(ex.Api.LastInfo()),
+        generate: (r) => b.Generate(JSON.stringify(r)),
+        info: () => JSON.parse(b.LastInfo()),
       };
       // the first building is slow (the runtime warms up): get that out of the way now
       try { api.generate({ id: 'warmup', seed: 1, outer: [[0, 0], [12, 0], [12, 10], [0, 10]], lod: 1 }); } catch { /* fine */ }

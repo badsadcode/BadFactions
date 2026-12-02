@@ -4,11 +4,11 @@
  */
 import './style.css';
 import { PACKS } from '../packs';
-import { ago, historyAt, standing, tracesAt } from '../core';
-import type { SettlementState } from '../core';
+import { ago, historyAt, standing, tracesAt, initEngine } from '../engine';
+import type { SettlementState } from '../engine';
 import { Battle } from '../tactics/rules';
 import { deployment, generateBattleMap } from '../tactics/mapgen';
-import { Rng } from '../core/rng';
+import { Rng } from '../engine/rng';
 import { Game, SAVE_KEY, type Encounter, type GameSave, type Notice } from './world';
 import { parseGeo, type Geo } from './warsaw';
 import { MapView, type Hit } from './mapview';
@@ -36,7 +36,8 @@ let sideFolded = false;
 let battleOpen = false;
 
 async function boot() {
-  const res = await fetch('data/warsaw.geo.json');
+  // the BadFactions engine (C#, as WebAssembly) and the map load side by side
+  const [res] = await Promise.all([fetch('data/warsaw.geo.json'), initEngine()]);
   geo = parseGeo(await res.json());
   showTitle();
 }
@@ -329,7 +330,7 @@ function talk(s: SettlementState) {
   const friends = game.sim.state.factions.filter((o) => o.id !== f.id && o.alive && game.sim.stance(f.id, o.id) === 'alliance').map((o) => o.name);
   const foes = game.sim.state.factions.filter((o) => o.id !== f.id && o.alive && !o.monstrous && game.sim.atWar(f.id, o.id)).map((o) => o.name);
   const short = Object.entries(s.shortage).filter(([, d]) => d > 0).map(([r]) => game.sim.resources.get(r)?.name.toLowerCase());
-  const news = game.sim.state.log.filter((e) => e.type !== 'caravan.depart' && e.type !== 'caravan.arrive' && e.type !== 'famine').slice(-8);
+  const news = game.sim.log().filter((e) => e.type !== 'caravan.depart' && e.type !== 'caravan.arrive' && e.type !== 'famine').slice(-8);
   const rumour = news.length ? rng.pick(news).text : 'Quiet week. Too quiet.';
   const lines = [
     `"${esc(f.description ?? '')}"`,

@@ -9,7 +9,7 @@
  *   reload = 1 AP, heal = 1 AP, overwatch = all remaining AP (reaction shot at the first enemy
  *   that moves in sight).
  */
-import { Rng } from '../core/rng';
+import { Rng } from '../engine/rng';
 
 /** water: can't be crossed, but you can see and shoot over it */
 export type Tile = 'floor' | 'wall' | 'low' | 'high' | 'rubble' | 'water';

@@ -1,0 +1,13 @@
+-Oz
+-v
+-fwasm-exceptions
+-DDISABLE_PERFTRACING_LISTEN_PORTS=1
+-DINVARIANT_GLOBALIZATION=1
+-DINVARIANT_TIMEZONE=1
+-DLINK_ICALLS=1
+-DGEN_PINVOKE=1
+-emit-llvm
+"-I/home/user/BadFactions/tools/badbuilding-wasm/obj/Release/net9.0/wasm/for-publish"
+"-I/opt/dotnet/packs/Microsoft.NETCore.App.Runtime.Mono.browser-wasm/9.0.23/runtimes/browser-wasm/native/include/mono-2.0"
+"-I/opt/dotnet/packs/Microsoft.NETCore.App.Runtime.Mono.browser-wasm/9.0.23/runtimes/browser-wasm/native/include/wasm"
+-g

@@ -13,7 +13,7 @@
  *
  * Pure function of (tile data, position, seed): the same spot always gives the same street.
  */
-import { Rng } from '../core/rng';
+import { Rng } from '../engine/rng';
 import type { BattleMap, Tile } from '../tactics/rules';
 import type { BuildingRequest } from './badbuilding';
 

@@ -5,7 +5,7 @@
  */
 import '../game/style.css';
 import './lab.css';
-import { generateScenario, Simulation, type Scenario, type SimEvent } from '../core';
+import { generateScenario, initEngine, Simulation, type Scenario, type SimEvent } from '../engine';
 import { PACKS } from '../packs';
 import { buildWarsaw, parseGeo } from '../game/warsaw';
 
@@ -50,10 +50,12 @@ async function generate() {
   if (packId === 'warsaw') {
     const geo = parseGeo(await (await fetch('data/warsaw.geo.json')).json());
     scenario = buildWarsaw(geo, seed).scenario;
+    sim?.dispose();
     sim = Simulation.create(PACKS.postapoc, scenario);
   } else {
     const pack = PACKS[packId];
     scenario = generateScenario(pack, { seed, places: Number(($('#places') as HTMLInputElement).value), factions: Number(($('#facs') as HTMLInputElement).value) });
+    sim?.dispose();
     sim = Simulation.create(pack, scenario);
   }
   history = []; feed.length = 0; acc = 0;
@@ -155,7 +157,9 @@ function frame(now: number) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
   if (sim && playing) {
     acc += dt * daysPerSec * 24;
-    const hours = Math.floor(acc);
+    // the engine runs ~1 game hour per millisecond here; at the top speeds we simply go as fast as it can
+    const hours = Math.min(Math.floor(acc), 36);
+    if (acc > 72) acc = hours;
     if (hours > 0) {
       acc -= hours;
       const before = sim.day;
@@ -167,4 +171,4 @@ function frame(now: number) {
   }
   requestAnimationFrame(frame);
 }
-void generate().then(() => requestAnimationFrame(frame));
+void initEngine().then(generate).then(() => requestAnimationFrame(frame));

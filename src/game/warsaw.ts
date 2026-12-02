@@ -5,8 +5,8 @@
  * Coordinates: kilometres on a flat plane centred near the Palace of Culture; +x east, +y south
  * (screen order). Good enough at city scale (error well under 1 %).
  */
-import { Rng } from '../core/rng';
-import type { EdgeDef, FactionDef, NodeDef, Scenario, SettlementDef } from '../core/types';
+import { Rng } from '../engine/rng';
+import type { EdgeDef, FactionDef, NodeDef, Scenario, SettlementDef } from '../engine/types';
 
 export const LON0 = 21.0, LAT0 = 52.23;
 export const KX = 68.2, KY = 111.2;

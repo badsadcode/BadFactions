@@ -1,0 +1,65 @@
+{
+  "mainAssemblyName": "BadFactions.Wasm",
+  "resources": {
+    "hash": "sha256-FKVoyBve7YNzhgNAaZznJxVc5uV9TIPjrxC5vzTAoOo=",
+    "fingerprinting": {
+      "BadBuilding.Core.35qvho7cry.wasm": "BadBuilding.Core.wasm",
+      "BadFactions.Core.ln6p9jj3el.wasm": "BadFactions.Core.wasm",
+      "BadFactions.Wasm.d16z8o786a.wasm": "BadFactions.Wasm.wasm",
+      "System.Collections.Concurrent.ezqbzsfqqw.wasm": "System.Collections.Concurrent.wasm",
+      "System.Collections.ww5gzeilmp.wasm": "System.Collections.wasm",
+      "System.IO.Pipelines.egci0jm58s.wasm": "System.IO.Pipelines.wasm",
+      "System.Linq.dcaumgo29q.wasm": "System.Linq.wasm",
+      "System.Memory.8ezxgab0c7.wasm": "System.Memory.wasm",
+      "System.Numerics.Vectors.uhvccguqte.wasm": "System.Numerics.Vectors.wasm",
+      "System.Private.CoreLib.o94cwsx86k.wasm": "System.Private.CoreLib.wasm",
+      "System.Private.Uri.k9xmkcc9ng.wasm": "System.Private.Uri.wasm",
+      "System.Runtime.InteropServices.JavaScript.luwdjlz59x.wasm": "System.Runtime.InteropServices.JavaScript.wasm",
+      "System.Runtime.InteropServices.mr2xdrckz3.wasm": "System.Runtime.InteropServices.wasm",
+      "System.Runtime.6xjldrxfzv.wasm": "System.Runtime.wasm",
+      "System.Security.Cryptography.nhnb0935x2.wasm": "System.Security.Cryptography.wasm",
+      "System.Text.Encodings.Web.9g23fl51ig.wasm": "System.Text.Encodings.Web.wasm",
+      "System.Text.Json.8y0zum18yu.wasm": "System.Text.Json.wasm",
+      "System.Text.RegularExpressions.apk4szds27.wasm": "System.Text.RegularExpressions.wasm",
+      "dotnet.native.vjl9ipz1zw.js": "dotnet.native.js",
+      "dotnet.native.t3y40hztsl.wasm": "dotnet.native.wasm",
+      "dotnet.js": "dotnet.js",
+      "dotnet.runtime.33y5wagaqd.js": "dotnet.runtime.js"
+    },
+    "jsModuleNative": {
+      "dotnet.native.vjl9ipz1zw.js": "sha256-pWTxJSvMWd+21IJgGGEmSYsclplRRPFHZGW7noSdJqQ="
+    },
+    "jsModuleRuntime": {
+      "dotnet.runtime.33y5wagaqd.js": "sha256-MbxvjQiLd0brZSb4DHed2hQtAF5pbvZt/KJigzjZ70w="
+    },
+    "wasmNative": {
+      "dotnet.native.t3y40hztsl.wasm": "sha256-VybLCKCy92CVEqFeFAeQxdpvW5/cojcWM2SEHZ6vjW0="
+    },
+    "coreAssembly": {
+      "System.Private.CoreLib.o94cwsx86k.wasm": "sha256-nMA/9f+NoIhK/7jYexvjP54Qati7hSoPG5wpB0V6N7o=",
+      "System.Runtime.InteropServices.JavaScript.luwdjlz59x.wasm": "sha256-c0F8CM7ews67HpdClI9Wrf6eNBibJaPcMFaoXgb+Odk="
+    },
+    "assembly": {
+      "BadBuilding.Core.35qvho7cry.wasm": "sha256-6ejuI462k+GI0DhvpWy5020jSsxhuPEE/AbCK3brg5s=",
+      "BadFactions.Core.ln6p9jj3el.wasm": "sha256-D03SNCAyMtKRFpO1zrLpyl5KXeQFh6oEWYh9dWWCzpg=",
+      "BadFactions.Wasm.d16z8o786a.wasm": "sha256-rx6hCTnz/dP6Sal3xjXG5opznpl71YYtKzHdOGUNfWw=",
+      "System.Collections.Concurrent.ezqbzsfqqw.wasm": "sha256-pj8O4yeF8OGkbOQJ1qjLXLxcZgJIA0ktYu2rhGAiAYk=",
+      "System.Collections.ww5gzeilmp.wasm": "sha256-8NwVhpZbX3UgegAQ0yWA7Yx2cxjUL6rTVZwZtkDX6vo=",
+      "System.IO.Pipelines.egci0jm58s.wasm": "sha256-ciRu0RyXxUuZXjSDQRfB+7og6z0BYkFinNLjUinkr6s=",
+      "System.Linq.dcaumgo29q.wasm": "sha256-3aUqncspdQJYhFZfjsGK8QkH7wzXANjzoPcJsBuizJ8=",
+      "System.Memory.8ezxgab0c7.wasm": "sha256-cFn6RznEAF0iGcPxDbSDY/02kTb4cz0IbfFa0p9RzyA=",
+      "System.Numerics.Vectors.uhvccguqte.wasm": "sha256-jqntGsnwOrXZbsfXeHBhJdcqesHpz7nEq2UqwZeRpb0=",
+      "System.Private.Uri.k9xmkcc9ng.wasm": "sha256-GGpTlxiTG9X3uobgrsGuYJySukOwqRC4s1/5R4166+E=",
+      "System.Runtime.InteropServices.mr2xdrckz3.wasm": "sha256-QsWUAbqf7ScVcJSJ5FKkk2RHr6uEbYqlv+4RkGB3UVs=",
+      "System.Runtime.6xjldrxfzv.wasm": "sha256-GqFxr97QLGIAx62/h/BbKsVJKVrXAIcDF4+SgTiTzgc=",
+      "System.Security.Cryptography.nhnb0935x2.wasm": "sha256-q3/VGMyPjP9jOqYFp/PJiTyTd8z/KoWHdjfbNCXQDtc=",
+      "System.Text.Encodings.Web.9g23fl51ig.wasm": "sha256-113isU628sfUjToHwO1mODKNbtYu2Q9xA8Oilv+q11E=",
+      "System.Text.Json.8y0zum18yu.wasm": "sha256-kPVO+ll7jwBzNQXNAZ9eq/gQGvpZSf29QMIAVtjeI1Y=",
+      "System.Text.RegularExpressions.apk4szds27.wasm": "sha256-zhmW4Kiw2UwoZArwxg1bXjD7lOoymId6BdgcoupmI2c="
+    }
+  },
+  "cacheBootResources": true,
+  "debugLevel": 0,
+  "linkerEnabled": true,
+  "globalizationMode": "invariant"
+}

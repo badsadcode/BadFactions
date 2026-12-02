@@ -5,7 +5,7 @@
  */
 import type { Game } from './world';
 import type { Place } from './warsaw';
-import { tracesAt } from '../core';
+import { tracesAt } from '../engine';
 import { CityTiles } from './tiles';
 
 export interface Hit { kind: 'settlement' | 'place' | 'group'; id: string; x: number; y: number }

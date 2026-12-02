@@ -5,9 +5,9 @@
  * The UI calls methods here and renders `Game` state; it never changes state directly. Time only
  * moves through `passMinutes`, which also advances the faction simulation hour by hour.
  */
-import { Rng } from '../core/rng';
-import { canPlayerTrade, hostileToPlayer, LocalArea, playerDeed, playerPrice, resolveGroup, resolveRaid, Simulation, standing, groupPosition } from '../core';
-import type { Group, SettlementState, SimEvent, SimState, ThemePack } from '../core';
+import { Rng } from '../engine/rng';
+import { canPlayerTrade, hostileToPlayer, LocalArea, playerDeed, playerPrice, resolveGroup, resolveRaid, Simulation, standing, groupPosition, assault } from '../engine';
+import type { Group, SettlementState, SimEvent, SimState, ThemePack } from '../engine';
 import { FISTS, ITEMS, LOOT, RECIPES, type Recipe } from './items';
 import { buildWarsaw, crossesRiver, districtAt, type Geo, type Place, type WarsawWorld } from './warsaw';
 import type { Setting } from '../tactics/mapgen';
@@ -88,6 +88,8 @@ export class Game {
   private nextEnc = 1;
   /** places near the player, materialized into individual people (level of detail) */
   locals = new Map<string, LocalArea>();
+  private localMinutes = 0;
+  private localAt = -1e9;
   /** real streets to walk along (loaded after start; without it you walk cross-country) */
   router?: StreetRouter;
   static FOCUS_KM = 1.2;
@@ -130,7 +132,7 @@ export class Game {
       .filter((n) => Math.hypot(n.x - p.x, n.y - p.y) < Game.FOCUS_KM)
       .map((n) => n.id);
     this.sim.setFocus(near);
-    for (const id of [...this.locals.keys()]) if (!near.includes(id)) this.locals.delete(id);
+    for (const [id, area] of [...this.locals]) if (!near.includes(id)) { area.dispose(); this.locals.delete(id); }
     for (const id of near) if (!this.locals.has(id)) this.locals.set(id, new LocalArea(this.sim, id, { maxPeople: 30, radius: 70 }));
   }
 
@@ -202,7 +204,13 @@ export class Game {
       this.sim.advance(1);
       if (this.sim.day !== before) this.newDay();
     }
-    for (const a of this.locals.values()) a.update(min, this.minute);
+    // people in materialized places move on; asking the engine ~10 times a second is plenty
+    this.localMinutes += min;
+    const now = typeof performance !== 'undefined' ? performance.now() : 0;
+    if (now - this.localAt >= 100 || this.localMinutes >= 30) {
+      for (const a of this.locals.values()) a.update(this.localMinutes, this.minute);
+      this.localMinutes = 0; this.localAt = now;
+    }
   }
 
   private newDay() {
@@ -767,14 +775,10 @@ export class Game {
   }
   /** after a won assault: hurt the settlement in the simulation too */
   applyAssault(s: SettlementState, killed: number) {
-    s.population = Math.max(0, s.population - killed * 2);
-    s.defense = Math.max(0, s.defense - killed * 2);
-    s.morale = Math.max(0, s.morale - 20);
-    if (s.population <= 0) {
-      this.sim.state.settlements = this.sim.state.settlements.filter((x) => x !== s);
-      this.say(`${s.name} is cleared.`, 'good');
-      for (const f of this.sim.state.factions) if (!f.monstrous && this.sim.atWar(f.id, s.faction)) playerDeed(this.sim, f.id, 10, `cleared ${s.name}`);
-    }
+    // the engine takes it from here: casualties, and if nobody is left the place is cleared,
+    // its enemies are grateful and the chronicle remembers
+    assault(this.sim, s.id, killed);
+    if (!this.sim.settlement(s.id)) this.say(`${s.name} is cleared.`, 'good');
   }
 
   // ───────────────────────────────────────────── news

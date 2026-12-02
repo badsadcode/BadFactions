@@ -16,6 +16,8 @@
 
 - Scale: 2 m battle tiles, human-size fighters (about 1.8 m), 3 m storeys, 4 × 2 m cars.
 
+- One engine: BadFactions is C# (`engine/`), proven identical to the original TypeScript engine by golden runs; the browser runs it (with BadBuilding) as WebAssembly.
+
 ## Next
 
 0. **BadBuilding off the main thread.** Generation runs ~0.1 s per building on the main thread, one per frame; a Web Worker would remove the small hitches.
@@ -30,7 +32,7 @@
    generated GLB characters (faction recipes map well onto BadFactions factions via `FactionDef.meta`).
 3. **Mazowsze.** Same baker, wider bounding box: towns as nodes, roads as routes, villages as
    settlements. Travel by bicycle, cart, car (fuel matters).
-4. **Dead Recon.** Port `src/core` to C# (see docs/SIM.md, "Determinism (and porting)") or run the
-   TS engine headless and exchange state as JSON.
+4. **Dead Recon.** The engine is now C# (`engine/BadFactions.Core`, .NET 8 like Godot 4): reference it
+   from the Godot project, load the same JSON packs, drive it with `WorldClock` (see engine/README.md).
 5. **Balance and depth.** Leaders and named characters, faction goals (expand, hoard, convert),
    quests that chain, settlement upgrades, seasons and winter.

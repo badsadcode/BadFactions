@@ -73,6 +73,28 @@ public static class Player
         }
     }
 
+    /// <summary>
+    /// The player (and company) attacked a settlement and killed `killed` of its fighters: it loses
+    /// people, defences and heart. If nobody is left, the place is cleared, its enemies are grateful,
+    /// and the world remembers.
+    /// </summary>
+    public static void Assault(Simulation sim, string settlementId, double killed)
+    {
+        var s = sim.Settlement(settlementId);
+        if (s == null) return;
+        s.Population = Math.Max(0, s.Population - killed * 2);
+        s.Defense = Math.Max(0, s.Defense - killed * 2);
+        s.Morale = Math.Max(0, s.Morale - 20);
+        s.LastRaided = sim.State.Hour;
+        if (s.Population > 0) return;
+        var owner = s.Faction;
+        sim.State.Settlements = sim.State.Settlements.Where(x => !ReferenceEquals(x, s)).ToList();
+        sim.Emit("settlement.abandoned", $"{s.Name} has been cleared out.", new SimEvent { Settlement = s.Id, Node = s.Node, Factions = [owner], Data = new() { ["byPlayer"] = true } });
+        foreach (var f in sim.State.Factions.ToList())
+            if (!f.IsMonstrous && sim.AtWar(f.Id, owner)) Deed(sim, f.Id, 10, $"cleared {s.Name}");
+        Economy.CheckFaction(sim, owner);
+    }
+
     /// <summary>price per unit the player pays (buy) or gets (sell); friends get better deals</summary>
     public static double Price(Simulation sim, Settlement s, string res, string side)
     {

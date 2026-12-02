@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <!-- The browser build: the BadFactions engine and BadBuilding in one WebAssembly runtime.
+       Bridge.cs and Buildings.cs are the only browser-specific code. Built by tools/build_engine.sh
+       into public/engine/ (needs .NET 9 with the wasm-tools workload). -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PublishTrimmed>true</PublishTrimmed>
+    <!-- partial: the framework is trimmed, our libraries are kept whole (they serialise JSON by reflection) -->
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <WasmEnableWebcil>true</WasmEnableWebcil>
+    <EventSourceSupport>false</EventSourceSupport>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <DebuggerSupport>false</DebuggerSupport>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../BadFactions.Core/BadFactions.Core.csproj" />
+    <ProjectReference Include="../../vendor/BadBuilding/src/BadBuilding.Core/BadBuilding.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,3 @@
+/tmp/claude-0/-home-user-BadFactions/93b53095-0bda-545d-a930-875219302b3f/scratchpad/bbcheck/global.json
+/tmp/claude-0/-home-user-BadFactions/93b53095-0bda-545d-a930-875219302b3f/scratchpad/bbcheck/BadBuildingWasm.runtimeconfig.json
+/tmp/claude-0/-home-user-BadFactions/93b53095-0bda-545d-a930-875219302b3f/scratchpad/bbcheck/web.config

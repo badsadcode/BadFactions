@@ -1,8 +1,10 @@
 # BadFactions engine
 
-Everything in `src/core` is plain TypeScript with no DOM, timers or renderer. It runs in a browser,
-in Node, in a worker, and is written to be ported (to C# for Godot/Unity, for example Dead Recon)
-without guesswork. This document is the contract.
+The engine is C# (`engine/BadFactions.Core`, .NET 8, no dependencies). Godot, Unity and servers
+use it directly; the browser runs the same code compiled to WebAssembly (`engine/BadFactions.Wasm`,
+fronted by `src/engine/index.ts`). File names below refer to the C# sources (the original
+TypeScript version they were ported from told exactly the same story; see "Determinism").
+This document is the contract.
 
 ## Three layers of data
 
@@ -12,7 +14,7 @@ without guesswork. This document is the contract.
 | `Scenario` (`badfactions-scenario`) | One starting world: nodes, routes, factions, settlements, starting relations, optional rule overrides | Hand-made (`src/game/warsaw.ts`) or `generateScenario(pack)` |
 | `SimState` (`badfactions-state`) | The live world: scenario + everything since, including the RNG state. This is the save game | `Simulation` |
 
-All three are JSON. Types are in `src/core/types.ts`; packs are in `src/packs/*.json`.
+All three are JSON. Types are in `engine/BadFactions.Core/Model.cs` (and, as TypeScript typings, `src/engine/types.ts`); packs are in `src/packs/*.json`.
 
 ## The clock
 
@@ -27,7 +29,7 @@ All three are JSON. Types are in `src/core/types.ts`; packs are in `src/packs/*.
   5. **Random events** from the pack (`systems/events.ts`).
   6. **Player reputation** drifts back toward each faction's starting attitude.
 
-All tuning numbers are in `rules.ts` (`DEFAULT_RULES`), overridable per pack and again per scenario.
+All tuning numbers are in `Rules.cs`, overridable per pack and again per scenario.
 
 ## Prices
 
@@ -127,9 +129,9 @@ for (const n of area.npcs) moveAgentTowards(n.id, n.tx, n.ty, n.activity);
   renderer or level generator can place buildings where people expect them.
 - Drop the area when the player leaves: the simulation is the source of truth, the local scene is a view of it.
 
-## Determinism (and porting)
+## Determinism
 
-- One RNG, **sfc32**, seeded by FNV-1a over the seed's decimal/string form (`rng.ts`). Its 4-word
+- One RNG, **sfc32**, seeded by FNV-1a over the seed's decimal/string form (`Rng.cs`). Its 4-word
   state is saved. The test suite pins the first outputs for seed `"badfactions"` as a golden
   vector, so a C# port can check its RNG first.
 - Iteration order is always array order (factions, settlements, pack resources) or sorted ids.
@@ -138,9 +140,11 @@ for (const n of area.npcs) moveAgentTowards(n.id, n.tx, n.ty, n.activity);
 - Floats: plain IEEE doubles; nothing relies on exact float equality, but a port should use
   `double`, not `float`.
 
-To port: implement `rng.ts`, `graph.ts`, then each file in `systems/` in the order above, load
-the same JSON packs, and compare `sim.save()` after N days against the TypeScript output for the
-same scenario (`npm run sim` or the Lab's "State ⬇").
+The C# engine was ported from the original TypeScript one and proven identical: `engine/golden/`
+holds runs recorded from the TypeScript engine (RNG state every day, every event, the final world)
+and `engine/BadFactions.Tests` replays them. Where JavaScript and C# disagree (rounding halves,
+`Math.hypot`, number formatting, string order, signed RNG words in old saves) the C# side does it
+the JavaScript way (`Js.cs`), so old saves keep working.
 
 ## Writing a theme pack
 

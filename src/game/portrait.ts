@@ -3,7 +3,7 @@
  * a face out: skin, hair, headgear, beard, scars, gas masks; infected and dogs get their own.
  * Cached as data URLs so the UI can use them in <img> tags.
  */
-import { Rng } from '../core/rng';
+import { Rng } from '../engine/rng';
 
 const SKIN = ['#f1c9a5', '#e0ac85', '#c98e66', '#a86f4c', '#7d4f33', '#5a3a26'];
 const HAIR = ['#2a1a10', '#4a2f1b', '#7a4a22', '#b08040', '#d8c080', '#8c8c8c', '#e8e8e8', '#8a2a1a', '#1a1a1a'];

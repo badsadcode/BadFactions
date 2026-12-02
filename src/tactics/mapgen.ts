@@ -5,7 +5,7 @@
  *
  * Renderers read `props` to decorate (a block of flats, a car); the rules only read `tiles`.
  */
-import { Rng } from '../core/rng';
+import { Rng } from '../engine/rng';
 import type { BattleMap, Tile } from './rules';
 
 export type Setting = 'city' | 'suburb' | 'park' | 'industrial';

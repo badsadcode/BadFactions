@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "Rdo67j6z0P4=",
+  "success": true,
+  "projectFilePath": "/home/user/BadFactions/tools/badbuilding-wasm/BadBuildingWasm.csproj",
+  "expectedPackageFiles": [
+    "/root/.nuget/packages/microsoft.net.illink.tasks/9.0.23/microsoft.net.illink.tasks.9.0.23.nupkg.sha512",
+    "/root/.nuget/packages/microsoft.net.sdk.webassembly.pack/9.0.23/microsoft.net.sdk.webassembly.pack.9.0.23.nupkg.sha512"
+  ],
+  "logs": []
+}

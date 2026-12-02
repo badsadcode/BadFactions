@@ -1,0 +1,3 @@
+/tmp/tmp.oIEExcW7wP/global.json
+/tmp/tmp.oIEExcW7wP/BadBuildingWasm.runtimeconfig.json
+/tmp/tmp.oIEExcW7wP/web.config

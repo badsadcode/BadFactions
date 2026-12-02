@@ -1,12 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import { PACKS } from '../src/packs';
+import { initEngine } from '../src/engine';
 import { Game } from '../src/game/world';
 import { parseGeo } from '../src/game/warsaw';
 
 const geo = parseGeo(JSON.parse(fs.readFileSync('public/data/warsaw.geo.json', 'utf8')));
 
 describe('POPIÓŁ survival rules', () => {
+  beforeAll(async () => { await initEngine(); }, 60000);
   it('walking takes time, drains needs and reveals the map', () => {
     const g = new Game(PACKS.postapoc, geo, undefined, { seed: 11 });
     const seen = g.player.explored.length, t0 = g.hour * 60 + g.minute, food0 = g.player.food;

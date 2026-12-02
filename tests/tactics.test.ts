@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Rng } from '../src/core';
+import { Rng } from '../src/engine';
 import { Battle, type BattleMap, type Unit, type Weapon } from '../src/tactics/rules';
 import { deployment, generateBattleMap } from '../src/tactics/mapgen';
 import { runEnemyTurn } from '../src/tactics/ai';
