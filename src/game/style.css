@@ -166,12 +166,65 @@ b { font-weight: 600; }
 @keyframes toast { 0% { opacity: 0; } 15%, 70% { opacity: 1; } 100% { opacity: 0; } }
 .battle-end { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(460px, 92vw); text-align: center; }
 
+.fold { display: none; }
+.cam { display: none; }
+
+/* ── phones ── */
 @media (max-width: 760px) {
-  .side { top: auto; bottom: 64px; right: 8px; left: 8px; width: auto; max-height: 40%; }
-  .log { display: none; }
+  html, body { font-size: 15px; }
+  .panel { border-width: 10px; border-image-width: 10px; padding: 4px 6px; }
+  .btn { min-height: 38px; }
+  .btn.icon { padding: 2px 8px; }
+  /* top bar: one compact row of clock + speed, one row of needs */
+  .topbar { top: 4px; left: 4px; right: 4px; gap: 4px 8px; }
+  .clock { min-width: 0; font-size: 13px; }
+  .clock #district { display: none; }
+  .speed .btn { min-height: 30px; padding: 0 8px; font-size: 12px; }
+  .needs { margin-left: 0; gap: 6px; width: 100%; }
+  .need .b { width: 30px; height: 6px; }
+  .need img, .money img { width: 14px; height: 14px; }
+  .weight { display: none; }
+  /* news: two lines under the top bar, tap to open */
+  .log { display: block; top: 92px; bottom: auto; left: 4px; right: 4px; width: auto; height: 50px; font-size: 13px; opacity: .92; }
+  .log.open { height: 45vh; z-index: 5; }
+  /* toolbar: one scrollable row of icons at the bottom */
+  .toolbar { left: 0; right: 0; bottom: 0; flex-wrap: nowrap; overflow-x: auto; padding: 4px; gap: 3px; background: rgba(12,11,9,.9); -webkit-overflow-scrolling: touch; }
+  .toolbar .btn { flex: 0 0 auto; font-size: 11px; flex-direction: column; gap: 0; min-height: 46px; padding: 0 6px; }
+  .toolbar .btn img { width: 22px; height: 22px; }
+  /* info panel: a sheet above the toolbar, foldable to one line */
+  .side { top: auto; bottom: 58px; left: 4px; right: 4px; width: auto; max-height: 42vh; }
+  .side.folded { max-height: none; }
+  .side.folded > :not(.here) { display: none; }
+  .side .here { margin-bottom: 2px; gap: 6px; }
+  .side .here b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fold { display: inline-flex; min-height: 26px; }
+  .people { grid-template-columns: 1fr; }
+  #map { touch-action: none; }
+  /* windows fill the screen */
+  .veil { padding: 6px; align-items: start; }
+  .window, .window.wide, .dialog { width: 100%; max-height: calc(100vh - 12px); overflow-y: auto; }
+  .dialog .who img, .window .me img { width: 64px; height: 64px; }
   .trade { grid-template-columns: 1fr; }
-  .squad, .foes, .blog, .help { display: none; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+  .facs { grid-template-columns: 1fr; }
+  .matrix { font-size: 11px; } .matrix td { width: 22px; height: 22px; }
+  .title-screen .tag { font-size: 15px; }
+  /* battle: compact squad strip on top, actions in a scrollable row, camera buttons at the side */
+  .battle canvas { touch-action: none; }
+  .battle-top { font-size: 14px; padding: 6px 8px; }
+  .squad { top: 34px; left: 4px; right: 4px; flex-direction: row; overflow-x: auto; }
+  .squad .ucard { min-width: 0; padding: 2px 4px 2px 2px; font-size: 11px; }
+  .squad .ucard img { width: 32px; height: 32px; }
+  .squad .ucard small { display: none; }
+  .foes, .blog, .help { display: none; }
+  .actions { left: 0; right: 0; bottom: 0; transform: none; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; padding: 4px; background: rgba(0,0,0,.7); }
+  .actions .btn { flex: 0 0 auto; font-size: 11px; flex-direction: column; gap: 0; min-height: 48px; padding: 0 6px; }
+  .cam { display: flex; flex-direction: column; gap: 4px; position: absolute; right: 6px; top: 40%; }
+  .cam .btn { min-width: 40px; min-height: 40px; font-size: 18px; }
+  .battle-tip { top: auto; bottom: 64px; font-size: 14px; width: calc(100% - 20px); text-align: center; }
+  .battle-toast { font-size: 20px; }
 }
+
 
 /* living world */
 .signs { border-left: 3px solid var(--rust); padding-left: 8px; margin: 6px 0; color: #d8c8a8; }

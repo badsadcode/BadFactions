@@ -298,22 +298,62 @@ export class BattleView {
     window.addEventListener('keydown', this.onKey);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('resize', this.onResize);
-    el.addEventListener('wheel', (e) => { e.preventDefault(); this.camDist = Math.max(8, Math.min(40, this.camDist * Math.exp(e.deltaY * 0.001))); }, { passive: false });
-    let drag: { x: number; y: number } | undefined;
+    el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
-    el.addEventListener('pointerdown', (e) => { if (e.button === 2) drag = { x: e.clientX, y: e.clientY }; });
-    el.addEventListener('pointerup', (e) => { if (e.button === 2) drag = undefined; else if (e.button === 0) this.click(); });
-    el.addEventListener('pointermove', (e) => {
-      if (drag) {
-        const dx = (e.clientX - drag.x) * 0.03, dy = (e.clientY - drag.y) * 0.03;
-        drag = { x: e.clientX, y: e.clientY };
-        this.pan(-dx, -dy);
-      }
-      const r = el.getBoundingClientRect();
-      this.pick(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    // mouse: left click acts, right-drag pans. touch: one finger pans, two pinch-zoom, a tap previews,
+    // a second tap on the same tile confirms (no hover on phones, so you see the odds before you shoot)
+    const pts = new Map<number, [number, number]>();
+    let drag: { x: number; y: number; moved: boolean; button: number } | undefined;
+    let pinch: { d: number; dist: number } | undefined;
+    const ndc = (e: PointerEvent): [number, number] => { const r = el.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1]; };
+    el.addEventListener('pointerdown', (e) => {
+      el.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 1) drag = { x: e.clientX, y: e.clientY, moved: false, button: e.button };
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: this.camDist }; if (drag) drag.moved = true; }
     });
+    el.addEventListener('pointermove', (e) => {
+      if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pinch && pts.size >= 2) {
+        const [a, b] = [...pts.values()];
+        this.camDist = Math.max(8, Math.min(40, pinch.dist * pinch.d / Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]))));
+        return;
+      }
+      const panning = drag && (drag.button === 2 || e.pointerType === 'touch');
+      if (drag && panning) {
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (drag.moved || Math.hypot(dx, dy) > 10) {
+          drag.moved = true;
+          this.pan(-dx * 0.03, -dy * 0.03);
+          drag.x = e.clientX; drag.y = e.clientY;
+        }
+      }
+      if (e.pointerType !== 'touch') this.pick(...ndc(e));
+    });
+    const up = (e: PointerEvent) => {
+      pts.delete(e.pointerId);
+      if (pts.size < 2) pinch = undefined;
+      if (pts.size > 0) return;
+      const d = drag; drag = undefined;
+      if (!d || d.moved || e.type !== 'pointerup' || d.button === 2) return;
+      if (e.pointerType === 'touch') {
+        const before = this.hoverTile ? [...this.hoverTile] : undefined;
+        this.pick(...ndc(e));
+        const same = before && this.hoverTile && before[0] === this.hoverTile[0] && before[1] === this.hoverTile[1];
+        const t = this.hoverTile ? this.battle.unitAt(this.hoverTile[0], this.hoverTile[1]) : undefined;
+        // selecting your own people needs no confirmation; moves and shots do
+        if (same || t?.team === 'player') this.click();
+        else this.toast(t ? 'Tap again to attack' : 'Tap again to move here');
+        return;
+      }
+      this.click();
+    };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
     this.resize();
   }
+
+  private zoom(f: number) { this.camDist = Math.max(8, Math.min(40, this.camDist * f)); }
 
   private pan(dx: number, dy: number) {
     const fwd = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
@@ -497,6 +537,10 @@ export class BattleView {
         <button class="btn icon primary" data-a="end" title="End turn (Space)"><img src="assets/icons/stat_time.png">End turn</button>
       </div>
       <div class="blog">${b.log.slice(-6).map((e) => `<div class="${e.kind}">${e.text}</div>`).join('')}</div>
+      <div class="cam">
+        <button class="btn sm" data-cam="left" title="Rotate (Q)">⟲</button><button class="btn sm" data-cam="right" title="Rotate (E)">⟳</button>
+        <button class="btn sm" data-cam="in" title="Zoom in">+</button><button class="btn sm" data-cam="out" title="Zoom out">−</button>
+      </div>
       <div class="help">Click a tile to move · click an enemy to attack · Tab next · Q/E rotate · wheel zoom · right-drag pan</div>`;
     if (tip) this.hud.appendChild(tip);
     if (keep) this.hud.appendChild(keep);
@@ -504,6 +548,13 @@ export class BattleView {
       const u = b.units.find((x) => x.id === el.dataset.id);
       if (u?.team === 'player' && u.hp > 0) { this.selected = u; this.focus(u); this.drawMarkers(); this.renderHud(); }
       else if (u) this.focus(u);
+    }));
+    this.hud.querySelectorAll<HTMLElement>('[data-cam]').forEach((el) => el.addEventListener('click', () => {
+      const c = el.dataset.cam;
+      if (c === 'left') this.camYaw += Math.PI / 4;
+      if (c === 'right') this.camYaw -= Math.PI / 4;
+      if (c === 'in') this.zoom(0.8);
+      if (c === 'out') this.zoom(1.25);
     }));
     this.hud.querySelectorAll<HTMLElement>('[data-a]').forEach((el) => el.addEventListener('click', () => {
       if (this.busy || this.ended) return;

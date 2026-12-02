@@ -58,21 +58,44 @@ export class MapView {
       this.cx += wx - nx; this.cy += wy - ny;
       this.follow = false;
     }, { passive: false });
-    canvas.addEventListener('pointerdown', (e) => { this.drag = { x: e.clientX, y: e.clientY, cx: this.cx, cy: this.cy, moved: false }; canvas.setPointerCapture(e.pointerId); });
+    // mouse and touch share one path: drag pans, two fingers pinch-zoom, a tap is a click
+    const pts = new Map<number, [number, number]>();
+    let pinch: { d: number; scale: number } | undefined;
+    canvas.addEventListener('pointerdown', (e) => {
+      pts.set(e.pointerId, [e.offsetX, e.offsetY]);
+      canvas.setPointerCapture(e.pointerId);
+      if (pts.size === 1) this.drag = { x: e.clientX, y: e.clientY, cx: this.cx, cy: this.cy, moved: false };
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), scale: this.scale }; if (this.drag) this.drag.moved = true; }
+    });
     canvas.addEventListener('pointermove', (e) => {
+      if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.offsetX, e.offsetY]);
+      if (pinch && pts.size >= 2) {
+        const [a, b] = [...pts.values()];
+        const mid: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const [wx, wy] = this.toWorld(...mid);
+        this.scale = Math.max(14, Math.min(1400, pinch.scale * Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.max(1, pinch.d)));
+        const [nx, ny] = this.toWorld(...mid);
+        this.cx += wx - nx; this.cy += wy - ny; this.follow = false;
+        return;
+      }
       if (this.drag) {
         const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
-        if (Math.hypot(dx, dy) > 4) { this.drag.moved = true; this.follow = false; }
+        if (Math.hypot(dx, dy) > (e.pointerType === 'touch' ? 10 : 4)) { this.drag.moved = true; this.follow = false; }
         if (this.drag.moved) { this.cx = this.drag.cx - dx / this.scale; this.cy = this.drag.cy - dy / this.scale; }
       }
       this.mouse = [e.offsetX, e.offsetY];
       this.hover = this.hitTest(e.offsetX, e.offsetY);
       canvas.style.cursor = this.hover ? 'pointer' : 'crosshair';
     });
-    canvas.addEventListener('pointerup', (e) => {
+    const up = (e: PointerEvent) => {
+      pts.delete(e.pointerId);
+      if (pts.size < 2) pinch = undefined;
+      if (pts.size > 0) { const [p0] = [...pts.values()]; this.drag = { x: p0[0], y: p0[1], cx: this.cx, cy: this.cy, moved: true }; return; }
       const d = this.drag; this.drag = undefined;
-      if (d && !d.moved) { const [x, y] = this.toWorld(e.offsetX, e.offsetY); this.onClick?.(x, y, this.hitTest(e.offsetX, e.offsetY)); }
-    });
+      if (d && !d.moved && e.type === 'pointerup') { const [x, y] = this.toWorld(e.offsetX, e.offsetY); this.onClick?.(x, y, this.hitTest(e.offsetX, e.offsetY, e.pointerType === 'touch' ? 2 : 1)); }
+    };
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
   }
 
   toWorld(sx: number, sy: number): [number, number] { return [this.cx + (sx - this.canvas.clientWidth / 2) / this.scale, this.cy + (sy - this.canvas.clientHeight / 2) / this.scale]; }
@@ -80,9 +103,10 @@ export class MapView {
 
   centerOnPlayer() { this.follow = true; }
 
-  hitTest(sx: number, sy: number): Hit | undefined {
+  /** what's under a screen point; `slack` widens the targets for fingers */
+  hitTest(sx: number, sy: number, slack = 1): Hit | undefined {
     const G = this.game;
-    const near = (x: number, y: number, r: number) => { const [px, py] = this.toScreen(x, y); return Math.hypot(px - sx, py - sy) < r; };
+    const near = (x: number, y: number, r: number) => { const [px, py] = this.toScreen(x, y); return Math.hypot(px - sx, py - sy) < r * slack; };
     for (const s of G.sim.state.settlements) { const n = G.sim.graph.nodes.get(s.node)!; if (G.isExplored(n.x, n.y) && near(n.x, n.y, 16)) return { kind: 'settlement', id: s.id, x: n.x, y: n.y }; }
     for (const g of G.sim.state.groups) { const [x, y] = G.groupXY(g); if (this.groupVisible(x, y) && near(x, y, 10)) return { kind: 'group', id: g.id, x, y }; }
     if (this.scale > 30) for (const p of G.places) if (G.isExplored(p.x, p.y) && near(p.x, p.y, 10)) return { kind: 'place', id: p.id, x: p.x, y: p.y };

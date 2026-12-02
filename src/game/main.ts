@@ -26,6 +26,8 @@ let view: MapView;
 let speed = 1;
 const SPEEDS = [0, 6, 15, 40]; // game minutes per real second
 let modal: string | null = null;
+/** on phones the info panel can be folded down to one line so you can see the map */
+let sideFolded = false;
 let battleOpen = false;
 
 async function boot() {
@@ -121,6 +123,7 @@ function start(g: Game) {
   view = new MapView($('#map') as HTMLCanvasElement, game);
   view.onClick = onMapClick;
   game.onNotice = (n) => pushLog(n);
+  $('#log').addEventListener('click', () => $('#log').classList.toggle('open'));
   for (const n of game.notices.slice(-12)) pushLog(n);
   document.querySelectorAll<HTMLElement>('[data-speed]').forEach((b) => b.addEventListener('click', () => setSpeed(Number(b.dataset.speed))));
   document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => b.addEventListener('click', () => openModal(b.dataset.open!)));
@@ -205,6 +208,7 @@ function updateTop() {
 
 function onMapClick(x: number, y: number, hit?: Hit) {
   if (game.pending || game.dead) return;
+  if (hit) sideFolded = false;
   if (hit) { x = hit.x; y = hit.y; }
   game.travelTo(x, y);
   if (speed === 0) setSpeed(1);
@@ -217,7 +221,7 @@ function renderSide() {
   const p = game.player;
   const danger = game.dangerHere();
   const dLabel = danger > 0.6 ? 'deadly' : danger > 0.4 ? 'dangerous' : danger > 0.25 ? 'risky' : 'quiet';
-  let html = `<div class="here"><b>${esc(game.district()?.name ?? 'Outskirts')}</b> <span class="danger d${Math.min(3, Math.floor(danger * 5))}">${dLabel}</span></div>`;
+  let html = `<div class="here"><b>${esc(game.district()?.name ?? 'Outskirts')}${s ? ` · ${esc(s.name)}` : pl ? ` · ${esc(pl.name)}` : ''}</b> <span class="danger d${Math.min(3, Math.floor(danger * 5))}">${dLabel}</span><button class="btn sm fold" id="fold" title="Show / hide">${sideFolded ? '▴' : '▾'}</button></div>`;
   if (p.route.length) {
     const [tx, ty] = p.route[p.route.length - 1];
     const km = [[p.x, p.y], ...p.route].reduce((a, pt, i, arr) => i ? a + Math.hypot(pt[0] - arr[i - 1][0], pt[1] - arr[i - 1][1]) : 0, 0);
@@ -233,6 +237,8 @@ function renderSide() {
   } else if (!p.route.length) html += `<p class="hint">Click anywhere on the map to walk there. Click a place or settlement to go to it.</p>`;
   if (p.squad.length) html += `<div class="squadlist"><h4>Company</h4>${p.squad.map((c) => `<div class="mate"><img src="${portrait(c.seed, { color: game.sim.faction(c.faction)?.color, size: 40 })}"><span>${esc(c.name)}<br><small>${ITEMS[c.weapon ?? '']?.name ?? 'Fists'} · ${Math.round(c.health)}%</small></span></div>`).join('')}</div>`;
   $('#side').innerHTML = html;
+  $('#side').classList.toggle('folded', sideFolded);
+  $('#fold')?.addEventListener('click', () => { sideFolded = !sideFolded; renderSide(); });
   $('#stop')?.addEventListener('click', () => { p.route = []; renderSide(); });
   $('#scav')?.addEventListener('click', () => { game.scavenge(); renderSide(); if (game.pending) showEncounter(game.pending); });
   bindSettlement(s);
