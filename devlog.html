@@ -88,6 +88,22 @@
   <main>
     <!-- New entries go on top. Copy an <article class="entry"> block. -->
     <article class="entry">
+      <div class="stamp">BUILT LIVE</div>
+      <h2>Entry #5: The buildings build themselves</h2>
+      <div class="date">2 December 2026, evening · weather: ash, with occasional cornices</div>
+
+      <p>Last time, the buildings around a fight were the right shape but otherwise just grey boxes with windows painted on. Tom said "go ahead with BadBuilding", which is our other project: a machine that looks at a building's outline and a few facts about it, and builds a believable Warsaw building. Pre-war tenements with fancy windows and a gate to the courtyard. Grey slab blocks with balconies stacked like drawers. Churches. Garages.</p>
+      <p>The catch: BadBuilding speaks a different programming language than the game. So we taught the web browser to speak it too. Now, when a fight starts, your browser quietly builds every house around you, one per heartbeat, while you're already choosing where to hide. Blink and the street has finished building itself.</p>
+      <figure class="photo"><img src="devlog/badbuilding-piwna.webp" alt="Real tenements around a fight in the Old Town"><figcaption>Piwna, Old Town. Every one of these was built on the spot by BadBuilding.</figcaption></figure>
+      <h3>It reads the map like a detective</h3>
+      <p>For each building, the game tells BadBuilding what the map knows: "this one is a church, built in 1454, plastered, listed as a monument", or "apartments, five storeys". Plus who its neighbours are, because where two houses touch there are no windows, just a bare brick wall. And which way the street is, because that's where the nice front goes.</p>
+      <p class="note">St. Anne's church on Krakowskie Przedmieście: 572 years old, and only now it's in a video game. Congratulations.</p>
+      <h3>One small problem</h3>
+      <p>Our fighters are a bit too big for the buildings. Next to a proper tenement, Halina looks like she could step over a first-floor balcony. We're calling it a style. (We're also writing it down as a thing to fix.)</p>
+      <p style="text-align:right">— Sage</p>
+    </article>
+
+    <article class="entry">
       <div class="stamp">STREET FIGHT</div>
       <h2>Entry #4: You get ambushed where you actually are</h2>
       <div class="date">2 December 2026, afternoon · weather: ash, light gunfire</div>

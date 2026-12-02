@@ -19,6 +19,7 @@ import { CityTiles } from './tiles';
 import { streetBattleMap, tilesAround, type TileJson } from './streetbattle';
 import type { BattleMap } from '../tactics/rules';
 import { StreetRouter } from './streets';
+import { badBuilding } from './badbuilding';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -129,6 +130,8 @@ function start(g: Game) {
   const tiles = new CityTiles();
   void tiles.load().then((ok) => { if (ok) view.tiles = tiles; });
   void StreetRouter.load().then((r) => { if (r) { g.router = r; } });
+  // warm up BadBuilding in the background so the first fight already has real buildings
+  setTimeout(() => void badBuilding(), 4000);
   view.onClick = onMapClick;
   game.onNotice = (n) => pushLog(n);
   $('#log').addEventListener('click', () => $('#log').classList.toggle('open'));

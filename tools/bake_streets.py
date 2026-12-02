@@ -93,6 +93,39 @@ def line_class(tags):
     return None
 
 
+def _num(v):
+    try:
+        return float(str(v).split(';')[0].replace(',', '.').replace('m', '').strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def building_facts(tags):
+    """What BadBuilding wants to know to pick a believable style (all optional)."""
+    year = None
+    sd = tags.get('start_date') or tags.get('building:start_date')
+    if sd:
+        digits = ''.join(ch for ch in sd[:4] if ch.isdigit())
+        year = int(digits) if len(digits) == 4 else None
+    levels = _num(tags.get('building:levels'))
+    height = _num(tags.get('height'))
+    return {
+        'type': tags.get('building'),
+        'levels': int(levels) if levels and 0 < levels < 80 else None,
+        'height': round(height, 1) if height and 0 < height < 300 else None,
+        'year': year,
+        'heritage': 1 if tags.get('heritage') or tags.get('historic') in ('building', 'monument', 'castle', 'church') else 0,
+        'material': tags.get('building:material'),
+        'roof': tags.get('roof:shape'),
+        'number': tags.get('addr:housenumber'),
+        'name': tags.get('name'),
+    }
+
+
+# facts are stored per tile as a compact table: strings go into a small dictionary
+FACT_KEYS = ['type', 'levels', 'height', 'year', 'heritage', 'material', 'roof', 'number', 'name']
+
+
 class Collect(osmium.SimpleHandler):
     """Collect shapes as shapely geometries in metres."""
 
@@ -133,7 +166,7 @@ class Collect(osmium.SimpleHandler):
             g = g.buffer(0)
         if g.is_empty or not g.intersects(self.bounds):
             return
-        self.areas.append((c, g))
+        self.areas.append((c, g, building_facts(a.tags) if c == 'bld' else None))
         self.n += 1
         if self.n % 50000 == 0:
             print(f'  {self.n} areas…', flush=True)
@@ -231,7 +264,8 @@ def main():
                 pass
 
     print('cutting areas…', flush=True)
-    for cls, g in h.areas:
+    facts = defaultdict(list)  # z1 tile -> one facts row per building, same order as 'bld'
+    for cls, g, fa in h.areas:
         if cls == 'bld':
             # buildings are small: keep them whole, in the tile of their centre
             c = g.centroid
@@ -241,6 +275,7 @@ def main():
                     r = enc(p.exterior.coords, tx * Z1, ty * Z1)
                     if len(r) >= 6:
                         z1[(tx, ty)]['bld'].append(r)
+                        facts[(tx, ty)].append(fa)
             continue
         for store, size, tol, min_area in ((z1, Z1, 1.0, 40), (z0, Z0, 8.0, 4000)):
             if store is z0 and cls in ('ind', 'field', 'cem', 'allot') and g.area < 40000:
@@ -255,6 +290,25 @@ def main():
                     rings = poly_rings(p.simplify(tol), tx * size, ty * size)
                     if rings:
                         store[(tx, ty)][cls].append(rings)
+
+    # building facts: rows of [type, levels, height, year, heritage, material, roof, number, name]
+    # with strings replaced by indexes into the tile's 'bs' (string) table; null where unknown
+    for key, rows in facts.items():
+        strings, index, table = [], {}, []
+        for fa in rows:
+            row = []
+            for k in FACT_KEYS:
+                v = fa.get(k)
+                if isinstance(v, str):
+                    if v not in index:
+                        index[v] = len(strings); strings.append(v)
+                    v = index[v]
+                row.append(v)
+            while row and row[-1] is None:
+                row.pop()
+            table.append(row)
+        z1[key]['bf'] = table
+        z1[key]['bs'] = strings
 
     for (tx, ty), names in labels.items():
         z1[(tx, ty)]['labels'] = [[n, round(x), round(y), round(a, 2)] for n, (_, x, y, a) in sorted(names.items(), key=lambda kv: -kv[1][0])[:12]]

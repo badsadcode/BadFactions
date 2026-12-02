@@ -9,6 +9,9 @@ import * as THREE from 'three';
 import { Battle, type BattleLog, type Unit } from '../tactics/rules';
 import { runEnemyTurn } from '../tactics/ai';
 import { portrait } from './portrait';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { badBuilding, type BuildingRequest } from './badbuilding';
+import { CELL } from './streetbattle';
 
 export interface BattleViewOptions {
   title: string;
@@ -38,7 +41,9 @@ export class BattleView {
   private fx = new THREE.Group();
   private unitObj = new Map<string, THREE.Group>();
   /** real buildings (extruded outlines); they turn see-through when they block the view */
-  private buildings: THREE.Mesh[] = [];
+  private buildings: { root: THREE.Object3D; mats: THREE.MeshStandardMaterial[] }[] = [];
+  /** the plain extruded shell standing in for each real building until BadBuilding has made it */
+  private shells = new Map<number, { root: THREE.Object3D; mats: THREE.MeshStandardMaterial[] }>();
   private hpBars = new Map<string, { sprite: THREE.Sprite; canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; last: string }>();
   private selected?: Unit;
   private hoverTile?: [number, number];
@@ -81,6 +86,7 @@ export class BattleView {
     this.bind();
     this.loop();
     this.toast(opts.title);
+    void this.upgradeBuildings();
   }
 
   dispose() {
@@ -200,9 +206,12 @@ export class BattleView {
       const brick = bi % 3 === 1;
       // own materials per building so it can fade on its own when it hides your people
       const m = new THREE.Mesh(geo, [roofMat.clone(), (brick ? facadeBrick : facadeConcrete).clone()]);
+      m.userData.building = true;
       for (const mt of m.material as THREE.MeshStandardMaterial[]) mt.transparent = true;
       m.castShadow = m.receiveShadow = true;
-      this.buildings.push(m);
+      const entry = { root: m as THREE.Object3D, mats: m.material as THREE.MeshStandardMaterial[] };
+      this.buildings.push(entry);
+      this.shells.set(bi, entry);
       s.add(m);
     }
 
@@ -405,15 +414,69 @@ export class BattleView {
       const dist = dir.length();
       _ray.set(this.camera.position, dir.normalize());
       _ray.far = dist - 0.3;
-      for (const hit of _ray.intersectObjects(this.buildings, false)) hide.add(hit.object);
+      for (const hit of _ray.intersectObjects(this.buildings.map((b) => b.root), true)) {
+        let o: THREE.Object3D | null = hit.object;
+        while (o && !o.userData.building) o = o.parent;
+        hide.add(o ?? hit.object);
+      }
     }
     for (const b of this.buildings) {
-      const want = hide.has(b) ? 0.22 : 1;
-      for (const mt of b.material as THREE.MeshStandardMaterial[]) {
+      const hidden = hide.has(b.root);
+      const want = hidden ? 0.22 : 1;
+      for (const mt of b.mats) {
         mt.opacity += (want - mt.opacity) * 0.2;
         mt.depthWrite = mt.opacity > 0.95;
       }
-      b.castShadow = !hide.has(b);
+      b.root.traverse((o) => { o.castShadow = !hidden; });
+    }
+  }
+
+  /**
+   * Replace the plain shells with real buildings from BadBuilding, nearest first, one per frame so
+   * the fight stays playable while the street "builds itself". Without BadBuilding nothing changes.
+   */
+  private async upgradeBuildings() {
+    const shapes = this.battle.map.shapes ?? [];
+    if (!shapes.some((s) => s.request)) return;
+    const bb = await badBuilding();
+    if (!bb || this.ended) return;
+    const loader = new GLTFLoader();
+    const cx = this.battle.map.w / 2, cy = this.battle.map.h / 2;
+    const order = shapes.map((s, i) => ({ s, i, d: Math.min(...s.points.map(([x, y]) => Math.hypot(x - cx, y - cy))) })).filter((o) => o.s.request).sort((a, b) => a.d - b.d);
+    for (const { s, i } of order) {
+      await new Promise((r) => requestAnimationFrame(r));
+      if (this.ended) return;
+      let glb: Uint8Array;
+      try { glb = bb.generate(s.request as BuildingRequest); } catch (e) { console.warn('BadBuilding failed on a building', e); continue; }
+      const pivot = bb.info().pivot;
+      const gltf = await new Promise<{ scene: THREE.Group } | undefined>((res) => loader.parse(glb.slice().buffer, '', (g) => res(g), () => res(undefined)));
+      if (!gltf || this.ended) continue;
+      const root = gltf.scene;
+      root.userData.building = true;
+      root.scale.setScalar(1 / CELL);
+      root.position.set(pivot[0] / CELL, pivot[1] / CELL, pivot[2] / CELL);
+      const mats: THREE.MeshStandardMaterial[] = [];
+      root.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.castShadow = mesh.receiveShadow = true;
+        const list = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => {
+          const mt = (m as THREE.MeshStandardMaterial).clone();
+          // three years after the end: dirtier, duller, no shiny glass
+          if (mt.color) mt.color.lerp(new THREE.Color(0x5a5246), 0.25).multiplyScalar(0.78);
+          mt.roughness = Math.max(mt.roughness ?? 1, 0.75);
+          mt.metalness = Math.min(mt.metalness ?? 0, 0.2);
+          mt.transparent = true;
+          mats.push(mt);
+          return mt;
+        });
+        mesh.material = Array.isArray(mesh.material) ? list : list[0];
+      });
+      // swap: drop the stand-in shell, show the real building
+      const shell = this.shells.get(i);
+      if (shell) { this.scene.remove(shell.root); this.buildings = this.buildings.filter((b) => b !== shell); }
+      this.scene.add(root);
+      this.buildings.push({ root, mats });
     }
   }
 

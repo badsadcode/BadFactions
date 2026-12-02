@@ -30,6 +30,16 @@ describe.skipIf(!has)('battles on real streets', () => {
     expect(a.shapes!.length).toBeGreaterThan(0);
   });
 
+  it('every building comes with a BadBuilding request: its outline, OSM facts, neighbours and streets', () => {
+    const m = mapAt('stare_miasto');
+    const reqs = m.shapes!.map((s) => s.request as { outer: number[][]; type?: string; neighbours: unknown[]; streets: unknown[]; levels?: number });
+    expect(reqs.every((r) => r.outer.length >= 3)).toBe(true);
+    expect(reqs.some((r) => r.type)).toBe(true);            // OSM says what the building is
+    expect(reqs.some((r) => r.neighbours.length > 0)).toBe(true); // Old Town: tenements touch each other
+    expect(reqs.every((r) => r.streets.length > 0)).toBe(true);
+    expect(reqs.every((r) => !r.levels || r.levels <= 6)).toBe(true);
+  });
+
   for (const id of spots) it(`${id}: both sides can deploy and reach each other`, () => {
     const m = mapAt(id);
     const rng = new Rng(id);

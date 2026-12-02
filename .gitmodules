@@ -1,0 +1,3 @@
+[submodule "vendor/BadBuilding"]
+	path = vendor/BadBuilding
+	url = https://github.com/badsadcode/BadBuilding

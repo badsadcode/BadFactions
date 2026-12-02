@@ -57,7 +57,7 @@ export interface BattleMap {
   /** optional, for renderers of maps cut from a real place: what each cell's ground is */
   ground?: string[];
   /** optional real outlines (in cell units) to draw instead of per-tile blocks, e.g. buildings */
-  shapes?: { kind: 'building'; points: [number, number][]; height: number }[];
+  shapes?: { kind: 'building'; points: [number, number][]; height: number; request?: unknown }[];
   /** optional name of where this is ("Marcina Kasprzaka") */
   place?: string;
 }
