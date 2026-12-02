@@ -11,7 +11,8 @@
  */
 import { Rng } from '../core/rng';
 
-export type Tile = 'floor' | 'wall' | 'low' | 'high' | 'rubble';
+/** water: can't be crossed, but you can see and shoot over it */
+export type Tile = 'floor' | 'wall' | 'low' | 'high' | 'rubble' | 'water';
 export type Team = 'player' | 'enemy' | 'neutral';
 
 export interface Weapon {
@@ -53,6 +54,12 @@ export interface BattleMap {
   tiles: Tile[];          // row-major, y * w + x
   /** optional decoration hints for renderers: building blocks, cars, trees… */
   props: { kind: string; x: number; y: number; w: number; h: number; height?: number }[];
+  /** optional, for renderers of maps cut from a real place: what each cell's ground is */
+  ground?: string[];
+  /** optional real outlines (in cell units) to draw instead of per-tile blocks, e.g. buildings */
+  shapes?: { kind: 'building'; points: [number, number][]; height: number }[];
+  /** optional name of where this is ("Marcina Kasprzaka") */
+  place?: string;
 }
 
 export type BattleLog = { text: string; kind: 'move' | 'shot' | 'hit' | 'miss' | 'kill' | 'info' | 'turn'; unit?: string; target?: string; from?: [number, number]; to?: [number, number]; path?: [number, number][] };

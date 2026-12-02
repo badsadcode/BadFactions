@@ -12,7 +12,7 @@
 
 ## Next
 
-0. **Battles on the real street.** Cut the battle grid from the z1 tile where the encounter happens: buildings become walls, streets stay open, parks get trees. (Then BadBuilding for proper 3D buildings.)
+0. **BadBuilding facades.** Battles already happen on the real street (`src/game/streetbattle.ts`) with real building outlines; BadBuilding could turn those outlines into proper PRL blocks and kamienice.
 
 1. **BadBuilding in encounters.** BadBuilding (C#, .NET 8) generates PRL slab blocks, kamienice and
    more from footprints and exports GLB + Noor Interchange manifests. Plan: a small bake tool runs

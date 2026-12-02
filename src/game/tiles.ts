@@ -52,6 +52,19 @@ export class CityTiles {
 
   get ready() { return !!this.index; }
 
+  private rawCache = new Map<string, Promise<Record<string, unknown> | undefined>>();
+  /** the raw data of a detail tile (for building battle maps from the real street) */
+  raw(key: string): Promise<Record<string, unknown> | undefined> {
+    if (!this.known.z1.has(key)) return Promise.resolve(undefined);
+    let p = this.rawCache.get(key);
+    if (!p) {
+      p = fetch(`${this.base}z1/${key}.json`).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined);
+      this.rawCache.set(key, p);
+      if (this.rawCache.size > 24) this.rawCache.delete(this.rawCache.keys().next().value!);
+    }
+    return p;
+  }
+
   /** which level to show at a zoom (px per km) */
   level(scale: number): 'z0' | 'z1' { return scale < 140 ? 'z0' : 'z1'; }
 

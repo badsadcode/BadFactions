@@ -19,6 +19,11 @@ export interface BattleViewOptions {
 }
 
 const TILE = 1;
+/** ground colours for maps cut from the real city (src/game/streetbattle.ts) */
+const GROUND: Record<string, [number, number, number]> = {
+  road: [50, 50, 48], sidewalk: [84, 80, 72], yard: [70, 64, 50], path: [86, 78, 60], park: [56, 72, 44], forest: [44, 60, 36],
+  cem: [58, 64, 50], allot: [64, 76, 44], field: [72, 72, 46], ind: [70, 66, 60], water: [36, 56, 62], bld: [58, 53, 48], ruin: [74, 66, 56], breach: [80, 70, 56],
+};
 const COLORS = { ground: 0x3a362e, wall: 0x7a7468, low: 0x6a5a3a, player: 0xd8b050, enemy: 0xa03a2a };
 
 export class BattleView {
@@ -32,6 +37,8 @@ export class BattleView {
   private markers = new THREE.Group();
   private fx = new THREE.Group();
   private unitObj = new Map<string, THREE.Group>();
+  /** real buildings (extruded outlines); they turn see-through when they block the view */
+  private buildings: THREE.Mesh[] = [];
   private hpBars = new Map<string, { sprite: THREE.Sprite; canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; last: string }>();
   private selected?: Unit;
   private hoverTile?: [number, number];
@@ -110,8 +117,16 @@ export class BattleView {
     for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
       const t = map.tiles[y * map.w + x];
       const n = ((x * 73856093) ^ (y * 19349663)) % 17;
-      g.fillStyle = t === 'rubble' ? `rgb(${88 + n},${80 + n},${66 + n})` : `rgb(${54 + n},${51 + n},${45 + n})`;
+      const kind = map.ground?.[y * map.w + x];
+      const base = kind ? GROUND[kind] ?? GROUND.yard : undefined;
+      g.fillStyle = t === 'rubble' ? `rgb(${88 + n},${80 + n},${66 + n})` : base ? `rgb(${base[0] + n},${base[1] + n},${base[2] + n})` : `rgb(${54 + n},${51 + n},${45 + n})`;
       g.fillRect(x * px, y * px, px, px);
+      // a faded centre line where a roadway continues left-right
+      if (kind === 'road' && map.ground?.[y * map.w + x - 1] === 'road' && map.ground?.[(y - 1) * map.w + x] === 'road' && map.ground?.[(y + 1) * map.w + x] === 'road' && x % 2 === 0) {
+        g.fillStyle = 'rgba(200,190,150,0.25)'; g.fillRect(x * px + 4, y * px + px / 2 - 1, px - 8, 2);
+      }
+      if (kind === 'sidewalk') { g.strokeStyle = 'rgba(0,0,0,0.18)'; g.strokeRect(x * px + 8.5, y * px + 8.5, px - 17, px - 17); }
+      if (kind === 'water') { g.fillStyle = 'rgba(120,160,170,0.12)'; g.fillRect(x * px + ((n * 5) % 20), y * px + 10, 10, 2); }
       if (t === 'rubble') for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(${120 + n * 3},${110 + n * 2},90,0.8)`; g.fillRect(x * px + ((n * 7 + i * 11) % 28), y * px + ((n * 5 + i * 13) % 28), 3 + (i % 3), 3); }
       g.strokeStyle = 'rgba(0,0,0,0.25)'; g.strokeRect(x * px + 0.5, y * px + 0.5, px - 1, px - 1);
     }
@@ -146,11 +161,21 @@ export class BattleView {
     const wallMat = new THREE.MeshStandardMaterial({ color: COLORS.wall, roughness: 0.95 });
     const brickMat = new THREE.MeshStandardMaterial({ color: 0x8a5a44, roughness: 0.95 });
     const sandMat = new THREE.MeshStandardMaterial({ color: COLORS.low, roughness: 1 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x2e2a25, roughness: 1 });
+    const facadeConcrete = new THREE.MeshStandardMaterial({ map: facadeTexture('#77706a', '#1b1916'), roughness: 0.95 });
+    const facadeBrick = new THREE.MeshStandardMaterial({ map: facadeTexture('#8a5a44', '#1c1410'), roughness: 0.95 });
+    // water: a flat dark sheet slightly below the ground
+    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.tiles[y * map.w + x] === 'water') {
+      const wtr = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x1e3238, roughness: 0.2, metalness: 0.3 }));
+      wtr.rotation.x = -Math.PI / 2; wtr.position.set(x + 0.5, 0.01, y + 0.5); s.add(wtr);
+    }
     for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
       const t = map.tiles[y * map.w + x];
       const n = ((x * 92821) ^ (y * 68917)) % 100 / 100;
+      if (t === 'wall' && map.ground?.[y * map.w + x] === 'bld') continue; // drawn as a real building below
+      if (t === 'water') continue;
       if (t === 'wall') {
-        const base = heightAt.get(`${x},${y}`) ?? 2.4;
+        const base = heightAt.get(`${x},${y}`) ?? (map.ground ? 1.6 : 2.4);
         // one height per building; now and then a section has collapsed
         const h = n > 0.86 ? Math.max(0.7, base * 0.35) : base * (0.92 + n * 0.08);
         const m = new THREE.Mesh(new THREE.BoxGeometry(TILE, h, TILE), brickAt.has(`${x},${y}`) ? brickMat : wallMat);
@@ -165,6 +190,22 @@ export class BattleView {
         s.add(m);
       }
     }
+    // real buildings: their actual outlines, clipped to the map and raised a few storeys
+    for (const [bi, sh] of (map.shapes ?? []).entries()) {
+      const pts = clipRect(sh.points, 0, 0, map.w, map.h);
+      if (pts.length < 3) continue;
+      const shape = new THREE.Shape(pts.map(([px2, py2]) => new THREE.Vector2(px2, -py2)));
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: sh.height, bevelEnabled: false });
+      geo.rotateX(-Math.PI / 2);
+      const brick = bi % 3 === 1;
+      // own materials per building so it can fade on its own when it hides your people
+      const m = new THREE.Mesh(geo, [roofMat.clone(), (brick ? facadeBrick : facadeConcrete).clone()]);
+      for (const mt of m.material as THREE.MeshStandardMaterial[]) mt.transparent = true;
+      m.castShadow = m.receiveShadow = true;
+      this.buildings.push(m);
+      s.add(m);
+    }
+
     // high cover props: cars and trees (and anything else as a concrete block)
     const covered = new Set<string>();
     for (const p of map.props) {
@@ -351,6 +392,29 @@ export class BattleView {
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
     this.resize();
+  }
+
+  /** buildings between the camera and your people (or the point you're looking at) go see-through */
+  private fadeOccluders() {
+    if (!this.buildings.length) return;
+    const hide = new Set<THREE.Object3D>();
+    const targets = [this.camTarget.clone().setY(0.5), ...this.battle.alive('player').map((u) => new THREE.Vector3(u.x + 0.5, 0.9, u.y + 0.5))];
+    if (this.hoverTile) targets.push(new THREE.Vector3(this.hoverTile[0] + 0.5, 0.5, this.hoverTile[1] + 0.5));
+    for (const t of targets) {
+      const dir = t.clone().sub(this.camera.position);
+      const dist = dir.length();
+      _ray.set(this.camera.position, dir.normalize());
+      _ray.far = dist - 0.3;
+      for (const hit of _ray.intersectObjects(this.buildings, false)) hide.add(hit.object);
+    }
+    for (const b of this.buildings) {
+      const want = hide.has(b) ? 0.22 : 1;
+      for (const mt of b.material as THREE.MeshStandardMaterial[]) {
+        mt.opacity += (want - mt.opacity) * 0.2;
+        mt.depthWrite = mt.opacity > 0.95;
+      }
+      b.castShadow = !hide.has(b);
+    }
   }
 
   private zoom(f: number) { this.camDist = Math.max(8, Math.min(40, this.camDist * f)); }
@@ -675,6 +739,7 @@ export class BattleView {
       this.camTarget.z + Math.cos(this.camYaw) * Math.cos(pitch) * this.camDist,
     );
     this.camera.lookAt(this.camTarget);
+    this.fadeOccluders();
     for (const u of this.battle.units) {
       this.updateHpBar(u);
       const o = this.unitObj.get(u.id);
@@ -685,4 +750,39 @@ export class BattleView {
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const _ray = new THREE.Raycaster();
+
+/** a façade: wall colour with rows of dark, sometimes broken windows (tiles every storey) */
+function facadeTexture(wall: string, glass: string) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = wall; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, 58, 64, 6);
+  for (const wx of [8, 36]) { g.fillStyle = glass; g.fillRect(wx, 18, 18, 26); g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(wx + 2, 20, 6, 10); }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(0.9, 1.05); // roughly one window pair per metre-ish of cell, one row per storey
+  return t;
+}
+
+/** clip a polygon to a rectangle (Sutherland–Hodgman) */
+function clipRect(pts: [number, number][], x0: number, y0: number, x1: number, y1: number): [number, number][] {
+  let out = pts;
+  const edges: [(p: [number, number]) => boolean, (a: [number, number], b: [number, number]) => [number, number]][] = [
+    [(p) => p[0] >= x0, (a, b) => [x0, a[1] + ((b[1] - a[1]) * (x0 - a[0])) / (b[0] - a[0])]],
+    [(p) => p[0] <= x1, (a, b) => [x1, a[1] + ((b[1] - a[1]) * (x1 - a[0])) / (b[0] - a[0])]],
+    [(p) => p[1] >= y0, (a, b) => [a[0] + ((b[0] - a[0]) * (y0 - a[1])) / (b[1] - a[1]), y0]],
+    [(p) => p[1] <= y1, (a, b) => [a[0] + ((b[0] - a[0]) * (y1 - a[1])) / (b[1] - a[1]), y1]],
+  ];
+  for (const [inside, cut] of edges) {
+    const src = out; out = [];
+    for (let i = 0; i < src.length; i++) {
+      const a = src[i], b = src[(i + 1) % src.length];
+      if (inside(b)) { if (!inside(a)) out.push(cut(a, b)); out.push(b); } else if (inside(a)) out.push(cut(a, b));
+    }
+    if (!out.length) break;
+  }
+  return out;
+}
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t);

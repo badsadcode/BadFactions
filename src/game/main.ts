@@ -16,6 +16,8 @@ import { BattleView } from './battle3d';
 import { ITEMS, RECIPES } from './items';
 import { portrait } from './portrait';
 import { CityTiles } from './tiles';
+import { streetBattleMap, tilesAround, type TileJson } from './streetbattle';
+import type { BattleMap } from '../tactics/rules';
 import { StreetRouter } from './streets';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -479,7 +481,7 @@ function showEncounter(e: Encounter) {
       ${e.fleeChance > 0 || !e.hostile ? `<button class="btn icon" id="flee">${ico('act_travel')}${e.raid ? 'Stay out of it' : e.hostile ? `Run (${Math.round(e.fleeChance * 100)}%)` : 'Move on'}</button>` : ''}
     </div></div>`, 'encounter');
   setSpeed(0);
-  $('#fight')?.addEventListener('click', () => { if (!e.hostile) game.provoke(); startBattle(e); });
+  $('#fight')?.addEventListener('click', () => { if (!e.hostile) game.provoke(); void startBattle(e); });
   $('#bribe')?.addEventListener('click', () => { if (game.bribe()) { modal = null; closeModal(); } });
   $('#flee')?.addEventListener('click', () => {
     if (game.flee()) { modal = null; closeModal(); }
@@ -487,11 +489,32 @@ function showEncounter(e: Encounter) {
   });
 }
 
-function startBattle(e: Encounter) {
+/** where a fight happens: the defended settlement, or wherever the survivor is standing */
+function battleSpot(e: Encounter): [number, number] {
+  const s = e.defend ? game.sim.settlement(e.defend) : e.title.startsWith('Assault on ') ? game.nearbySettlement() : undefined;
+  if (s) { const n = game.sim.graph.nodes.get(s.node)!; return [n.x, n.y]; }
+  return [game.player.x, game.player.y];
+}
+
+/** cut the battlefield out of the real street (or undefined if the map isn't available) */
+async function realStreetMap(x: number, y: number, seed: string): Promise<BattleMap | undefined> {
+  const tiles = view.tiles;
+  if (!tiles) return undefined;
+  const keys = tilesAround(x * 1000, y * 1000);
+  const timeout = new Promise<undefined>((r) => setTimeout(() => r(undefined), 4000));
+  const loaded = await Promise.race([Promise.all(keys.map((k) => tiles.raw(k))), timeout]);
+  if (!loaded) return undefined;
+  const m = new Map<string, TileJson>();
+  keys.forEach((k, i) => { if (loaded[i]) m.set(k, loaded[i] as TileJson); });
+  try { return streetBattleMap(m, x * 1000, y * 1000, seed); } catch { return undefined; }
+}
+
+async function startBattle(e: Encounter) {
   modal = null; $('#modal').innerHTML = '';
   battleOpen = true;
   const seed = `${e.id}:${game.hour}:${game.player.seed}`;
-  const map = generateBattleMap(seed, e.setting);
+  const [bx, by] = battleSpot(e);
+  const map = (await realStreetMap(bx, by, seed)) ?? generateBattleMap(seed, e.setting);
   const rng = new Rng(seed);
   const { player, enemies } = game.battleUnits(e);
   deployment(map, 'left', player.length, rng).forEach(([x, y], i) => { player[i].x = x; player[i].y = y; });
@@ -501,7 +524,7 @@ function startBattle(e: Encounter) {
   const f = e.faction ? game.sim.faction(e.faction) : undefined;
   const settlement = e.title.startsWith('Assault on ') ? game.nearbySettlement() : undefined;
   new BattleView($('#battle'), battle, {
-    title: e.title,
+    title: map.place ? `${e.title} · ${map.place}` : e.title,
     enemyColor: f?.color ?? '#6a5a4a',
     enemyKind: !e.faction ? 'dog' : f?.monstrous ? 'infected' : 'human',
     aggression: f ? game.sim.behaviour(f).aggression : 0.8,
