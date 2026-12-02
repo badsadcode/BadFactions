@@ -8,7 +8,7 @@
 
 ## Done (detailed map)
 
-- Every street, building, park, river bank and railway in Warsaw, baked into tiles (), drawn in our own style with zoom levels; walking follows real streets and bridges.
+- Every street, building, park, river bank and railway in Warsaw, baked into tiles (`tools/bake_streets.py`), drawn in our own style with zoom levels; walking follows real streets and bridges.
 
 ## Next
 
