@@ -12,6 +12,7 @@ import { FISTS, ITEMS, LOOT, RECIPES, type Recipe } from './items';
 import { buildWarsaw, crossesRiver, districtAt, type Geo, type Place, type WarsawWorld } from './warsaw';
 import type { Setting } from '../tactics/mapgen';
 import type { Unit, Weapon } from '../tactics/rules';
+import type { StreetRouter } from './streets';
 
 export const SAVE_KEY = 'popiol.save.v1';
 const WALK_KMH = 4;
@@ -87,6 +88,8 @@ export class Game {
   private nextEnc = 1;
   /** places near the player, materialized into individual people (level of detail) */
   locals = new Map<string, LocalArea>();
+  /** real streets to walk along (loaded after start; without it you walk cross-country) */
+  router?: StreetRouter;
   static FOCUS_KM = 1.2;
 
   constructor(pack: ThemePack, geo: Geo, save?: GameSave, opts: { seed?: number } = {}) {
@@ -218,6 +221,8 @@ export class Game {
   /** plan a walk to (x, y); crossing the Vistula goes over the nearest sensible bridge */
   travelTo(x: number, y: number) {
     const p = this.player;
+    const streets = this.router?.route(p.x, p.y, x, y);
+    if (streets) { p.route = streets; return; }
     if (!crossesRiver(this.geo, p.x, p.y, x, y)) { p.route = [[x, y]]; return; }
     let best: [number, number] | undefined; let bd = Infinity;
     for (const b of this.world.bridges) {

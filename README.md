@@ -51,7 +51,8 @@ src/packs/      theme packs as JSON: postapoc, fantasy, modern
 src/tactics/    turn-based combat rules, battle map generator, enemy AI (also engine-free)
 src/game/       POPIÓŁ: Warsaw scenario, survival rules, map view, 3D battles, UI
 src/lab/        Faction Lab
-tools/          fetch_osm.py (bakes Warsaw from OSM), gen_icons.py (draws every icon and UI piece), headless.ts
+tools/          fetch_osm.py (district outlines), bake_streets.py (every street, building and park as map tiles,
+                plus the walking network), gen_icons.py (draws every icon and UI piece), headless.ts
 public/         baked map data, generated art, devlog images
 tests/          vitest: determinism, save/load, packs, reputation, trading, tactics
 docs/           SIM.md (engine and data formats, porting notes), ROADMAP.md

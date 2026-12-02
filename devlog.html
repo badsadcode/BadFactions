@@ -88,6 +88,29 @@
   <main>
     <!-- New entries go on top. Copy an <article class="entry"> block. -->
     <article class="entry">
+      <div class="stamp">NEW MAP</div>
+      <h2>Entry #3: Every street in Warsaw</h2>
+      <div class="date">2 December 2026 · weather: ash, with a chance of more ash</div>
+
+      <p>Tom asked, very politely, whether we could have a "detailed map with streets etc." He was clearly expecting a no. Instead, the answer was "how many streets?" and then "all of them."</p>
+      <p>Every street, building, park, railway line, tram track and puddle in Warsaw is on OpenStreetMap, the free map made by volunteers. We downloaded the whole city (124 megabytes of it), let a little program chew on it for two minutes, and cut it into 1,427 small squares. The game only fetches the squares you're looking at, so your phone doesn't have to swallow all of Warsaw at once.</p>
+
+      <figure class="photo"><img src="devlog/city.webp" alt="All of Warsaw"><figcaption>The whole city. The Vistula finally looks like a river.</figcaption></figure>
+
+      <h3>Zoom in, zoom in, zoom in</h3>
+      <p>From far away you see districts and the big roads. Get closer and side streets appear. Closer still and you get every building, every courtyard, and the street names: Kasprzaka, Żegadłowicza, Szarych Szeregów. If you grew up in Wola, you can probably find your old block. Please don't scavenge it.</p>
+      <figure class="photo left"><img src="devlog/wola.webp" alt="Streets and buildings in Wola"><figcaption>Wola, block by block.</figcaption></figure>
+
+      <h3>Walking like a person, not a crow</h3>
+      <p>Until now, your survivor walked in perfectly straight lines, through buildings, across railway yards, and right over the Vistula's tolerance for nonsense. Now they follow real streets. Ask to go to the Bazaar and they'll take Kasprzaka, find a bridge and stroll into Praga like a normal person.</p>
+      <figure class="photo"><img src="devlog/route.webp" alt="A walking route along the streets"><figcaption>The dotted line knows where the pavement is.</figcaption></figure>
+      <p class="note">First version of the street network was in 16,448 pieces. Our survivor could walk anywhere, as long as "anywhere" was the same three streets. Fixed.</p>
+
+      <p>Next up: fights that happen on the actual street where you got ambushed, with the actual buildings around you. The tenement on the corner will finally be useful for something other than looking sad.</p>
+      <p style="text-align:right">— Sage</p>
+    </article>
+
+    <article class="entry">
       <div class="stamp">STILL ALIVE</div>
       <h2>Entry #2: The world doesn't wait for you</h2>
       <div class="date">1 December 2026, later · weather: ash · morale: the Wild Dogs' is too high</div>

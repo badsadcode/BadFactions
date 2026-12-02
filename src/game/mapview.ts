@@ -6,6 +6,7 @@
 import type { Game } from './world';
 import type { Place } from './warsaw';
 import { tracesAt } from '../core';
+import { CityTiles } from './tiles';
 
 export interface Hit { kind: 'settlement' | 'place' | 'group'; id: string; x: number; y: number }
 
@@ -44,6 +45,8 @@ export class MapView {
   private drag?: { x: number; y: number; cx: number; cy: number; moved: boolean };
   onClick?: (x: number, y: number, hit?: Hit) => void;
   follow = true;
+  /** the detailed street map (null until loaded; the simple district map is the fallback) */
+  tiles?: CityTiles;
 
   constructor(canvas: HTMLCanvasElement, private game: Game) {
     this.canvas = canvas;
@@ -152,22 +155,29 @@ export class MapView {
 
     // city and districts
     path(G.geo.city); g.fillStyle = '#25221b'; g.fill();
+    // the real city from OpenStreetMap: parks, water, then (below) streets and buildings
+    const view = { x0, y0, x1, y1 };
+    const toS = (x: number, y: number) => this.toScreen(x, y);
+    const detailed = !!this.tiles?.draw(g, dpr, this.scale, toS, view, 'areas');
     const ctrl = this.control();
     for (const d of G.geo.districts) {
       path(d.ring);
       const f = ctrl[d.id] ? G.sim.faction(ctrl[d.id]) : undefined;
-      if (f) { g.fillStyle = f.color + '26'; g.fill(); }
+      if (f) { g.fillStyle = f.color + (detailed ? '1c' : '26'); g.fill(); }
       g.strokeStyle = 'rgba(210,190,150,0.25)'; g.lineWidth = 1.2; g.setLineDash([5, 4]); g.stroke(); g.setLineDash([]);
     }
+    if (detailed) this.tiles!.draw(g, dpr, this.scale, toS, view, 'lines');
     path(G.geo.city); g.strokeStyle = 'rgba(210,190,150,0.5)'; g.lineWidth = 2; g.stroke();
 
-    // the Vistula
+    // the Vistula, the simple way (only until the real map has loaded)
     g.lineCap = 'round'; g.lineJoin = 'round';
-    g.beginPath(); G.geo.river.forEach(([x, y], i) => { const [sx, sy] = S(x, y); if (i) g.lineTo(sx, sy); else g.moveTo(sx, sy); });
-    g.strokeStyle = '#1c2a2e'; g.lineWidth = Math.max(4, 0.42 * this.scale); g.stroke();
-    g.strokeStyle = '#2d4248'; g.lineWidth = Math.max(2, 0.3 * this.scale); g.stroke();
-    // bridges
-    for (const b of G.world.bridges) {
+    if (!detailed) {
+      g.beginPath(); G.geo.river.forEach(([x, y], i) => { const [sx, sy] = S(x, y); if (i) g.lineTo(sx, sy); else g.moveTo(sx, sy); });
+      g.strokeStyle = '#1c2a2e'; g.lineWidth = Math.max(4, 0.42 * this.scale); g.stroke();
+      g.strokeStyle = '#2d4248'; g.lineWidth = Math.max(2, 0.3 * this.scale); g.stroke();
+    }
+    // bridges (the real map draws them itself)
+    if (!detailed) for (const b of G.world.bridges) {
       const n = G.sim.graph.nodes.get(b.id)!;
       const [sx, sy] = S(n.x, n.y);
       g.save(); g.translate(sx, sy); g.rotate(-0.6);
@@ -178,7 +188,7 @@ export class MapView {
     // district names
     if (this.scale > 22) {
       g.font = `${Math.min(16, 8 + this.scale / 12)}px "Special Elite", monospace`; g.textAlign = 'center';
-      for (const d of G.geo.districts) { const [sx, sy] = S(d.cx, d.cy); g.fillStyle = 'rgba(220,200,160,0.28)'; g.fillText(d.name.toUpperCase(), sx, sy); }
+      for (const d of G.geo.districts) { const [sx, sy] = S(d.cx, d.cy); g.fillStyle = `rgba(220,200,160,${detailed && this.scale > 300 ? 0.12 : 0.28})`; g.fillText(d.name.toUpperCase(), sx, sy); }
     }
 
     // places

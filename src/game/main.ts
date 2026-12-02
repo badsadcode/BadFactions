@@ -15,6 +15,8 @@ import { MapView, type Hit } from './mapview';
 import { BattleView } from './battle3d';
 import { ITEMS, RECIPES } from './items';
 import { portrait } from './portrait';
+import { CityTiles } from './tiles';
+import { StreetRouter } from './streets';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -121,6 +123,10 @@ function start(g: Game) {
       <div id="battle"></div>
     </div>`;
   view = new MapView($('#map') as HTMLCanvasElement, game);
+  // the detailed city loads in the background; until then the simple district map shows
+  const tiles = new CityTiles();
+  void tiles.load().then((ok) => { if (ok) view.tiles = tiles; });
+  void StreetRouter.load().then((r) => { if (r) { g.router = r; } });
   view.onClick = onMapClick;
   game.onNotice = (n) => pushLog(n);
   $('#log').addEventListener('click', () => $('#log').classList.toggle('open'));
@@ -145,7 +151,7 @@ function start(g: Game) {
   setSpeed(1);
   renderSide();
   // ?debug exposes the game for testing from the console (and for screenshot scripts)
-  if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { popiol: { game, startBattle, showEncounter, renderSide } });
+  if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { popiol: { game, startBattle, showEncounter, renderSide, view }, __setScale: (s: number) => { view.scale = s; } });
   let last = performance.now();
   let sideTimer = 0;
   const frame = (now: number) => {

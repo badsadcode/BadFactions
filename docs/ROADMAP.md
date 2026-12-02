@@ -6,7 +6,13 @@
 - Three theme packs; Faction Lab.
 - POPIÓŁ: real Warsaw, travel, needs, scavenging, crafting, trade, jobs, hiring, 3D tactical fights.
 
+## Done (detailed map)
+
+- Every street, building, park, river bank and railway in Warsaw, baked into tiles (), drawn in our own style with zoom levels; walking follows real streets and bridges.
+
 ## Next
+
+0. **Battles on the real street.** Cut the battle grid from the z1 tile where the encounter happens: buildings become walls, streets stay open, parks get trees. (Then BadBuilding for proper 3D buildings.)
 
 1. **BadBuilding in encounters.** BadBuilding (C#, .NET 8) generates PRL slab blocks, kamienice and
    more from footprints and exports GLB + Noor Interchange manifests. Plan: a small bake tool runs
